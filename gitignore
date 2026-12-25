@@ -1,0 +1,9 @@
+# Made on each computer by run.sh
+.venv/
+# Made by Python whenever the game or the tests run
+__pycache__/
+*.pyc
+# Each family's players: names, saved games, stars and clothes
+players/
+# Where the one saved game was kept before there were players
+/saved_game.json
