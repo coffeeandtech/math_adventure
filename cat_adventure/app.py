@@ -6,7 +6,7 @@ from . import art, practice, treehouse, wardrobe
 from .config import FPS, H, TITLE, W
 from .gfx import clamp, draw_text, panel
 from .saves import SaveFile
-from .scenes import NameScene, PickScene, TitleScene
+from .scenes import FinaleScene, NameScene, PickScene, TitleScene
 from .sounds import SoundBox
 from .ui import BLUE, GREEN, INK, WHITE, Button
 
@@ -16,6 +16,12 @@ class PauseMenu:
     accident. "Stop for now" goes back to the title screen."""
 
     def __init__(self, saved=False):
+        """Get the menu ready.
+
+        Args:
+            saved: True if there is a saved game to come back to, so the menu
+                can say so.
+        """
         self.saved = saved   # is there a saved game to come back to?
         self.keep = Button((W / 2 - 170, 280, 340, 100), "Keep playing", GREEN, size=46)
         self.home = Button((W / 2 - 130, 408, 260, 70), "Stop for now", (150, 160, 186), size=32)
@@ -25,6 +31,11 @@ class PauseMenu:
         self.veil.set_alpha(150)
 
     def draw(self, dst):
+        """Draw the menu, over a darkened screen.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         dst.blit(self.veil, (0, 0))
         dst.blit(panel(470, 400 if self.saved else 366, WHITE, 40, border=BLUE, bw=6), (W / 2 - 235, 150))
         draw_text(dst, "Paused", 60, INK, (W / 2, 216))
@@ -41,6 +52,16 @@ class App:
     (or, with no path, not kept at all)."""
 
     def __init__(self, fullscreen=False, mute=False, save_path=None, players=None):
+        """Open the window and get the first screen ready.
+
+        Args:
+            fullscreen: True to fill the whole screen.
+            mute: True to begin with the sound off.
+            save_path: Where to keep the one game, when there are no players.
+                With None, it is not kept at all.
+            players: Everybody who plays (see players.py), or None for just the
+                one game.
+        """
         pygame.mixer.pre_init(22050, -16, 1, 512)
         pygame.init()
         pygame.display.set_caption(TITLE)
@@ -77,6 +98,11 @@ class App:
     # ------------------------------------------------------------ window
     @staticmethod
     def _good_window_size():
+        """Choose a window size that suits the computer's screen.
+
+        Returns:
+            The width and the height, in pixels.
+        """
         try:
             dw, dh = pygame.display.get_desktop_sizes()[0]
         except (pygame.error, IndexError, AttributeError):
@@ -87,23 +113,36 @@ class App:
         return (round(W * scale), round(H * scale))
 
     def _open_window(self):
+        """Open the window, or fill the screen, whichever is switched on."""
         if self.fullscreen:
             pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
         else:
             pygame.display.set_mode(self.window_size, pygame.RESIZABLE)
 
     def toggle_fullscreen(self):
+        """Fill the whole screen, or go back to a window."""
         if not self.fullscreen:
             self.window_size = pygame.display.get_surface().get_size()
         self.fullscreen = not self.fullscreen
         self._open_window()
 
     def _to_board(self, pos):
-        """Turn a spot in the window into a spot on the 1280 x 720 board."""
+        """Turn a spot in the window into a spot on the 1280 x 720 board.
+
+        Args:
+            pos: The spot in the window, as (x, y).
+
+        Returns:
+            The spot on the board, as (x, y).
+        """
         scale = self.view.w / W
         return ((pos[0] - self.view.x) / scale, (pos[1] - self.view.y) / scale)
 
     def _present(self):
+        """Show the board in the window, stretched to fit.
+
+        Any room left over at the edges is filled with a dark colour.
+        """
         win = pygame.display.get_surface()
         ww, wh = win.get_size()
         scale = min(ww / W, wh / H)
@@ -122,38 +161,83 @@ class App:
 
     # ----------------------------------------------------------- players
     def _open_game(self, save_path):
-        """Fetch the saved game kept at save_path (with no path, games are
-        not saved), and the stars to spend, the cats' clothes, their
-        treehouse and the kinds of puzzle ticked to practise, which are all
-        kept next to it."""
+        """Fetch everything that is kept with a saved game.
+
+        That is the game itself, the stars to spend, the cats' clothes, their
+        treehouse, and the kinds of puzzle ticked to practise, which are all
+        kept next to it.
+
+        Args:
+            save_path: Where the saved game is kept. With None, nothing is kept.
+        """
         self.saves = SaveFile(save_path)
         self.wardrobe = wardrobe.kept_with(save_path)
         self.treehouse = treehouse.kept_with(save_path, self.wardrobe)   # paid for with the wardrobe's stars
         self.practice = practice.kept_with(save_path)
 
     def play_as(self, player):
-        """From now on this player's saved game, stars, clothes and treehouse
-        are the ones in use. With None, nobody's are, and nothing is kept."""
+        """Change who is playing.
+
+        From now on this player's saved game, stars, clothes and treehouse are
+        the ones in use.
+
+        Args:
+            player: The Player. With None, nobody is playing, and nothing is
+                kept.
+        """
         self.player = player
         self.journey = None
         self._open_game(player.save_path if player else None)
 
     def who(self):
-        """Nobody is playing just now. Builds the screen that asks who is
-        next or, when there is nobody to pick from, asks for a first name."""
+        """Build the screen that asks who is playing next.
+
+        Nobody is playing just now. When there is nobody to pick from, it asks
+        for a first name instead.
+
+        Returns:
+            The new screen.
+        """
         self.play_as(None)
         return PickScene(self) if self.players.all() else NameScene(self)
 
+    def stop(self):
+        """Build the screen that "Stop for now" goes to.
+
+        That is the title screen, unless the very last puzzle has just been
+        solved. Then it is the ending: the saved game is over and forgotten, so
+        there would be no coming back to see it.
+
+        The game goes on until the old screen has faded away, so that an answer
+        typed just before stopping still counts.
+
+        Returns:
+            The new screen.
+        """
+        if self.journey.finished and not isinstance(self.scene, FinaleScene):
+            return FinaleScene(self)
+        self.journey = None
+        return TitleScene(self)
+
     # ------------------------------------------------------------- input
     def go(self, make_scene):
-        """Fade over to a new scene. `make_scene` builds it once the screen is covered."""
+        """Fade over to a new screen.
+
+        If the game is already fading over to one, this does nothing.
+
+        Args:
+            make_scene: What builds the new screen: a function, called once the
+                old one is covered.
+        """
         if self._next is None:
             self._next = make_scene
             self._fade_dir = 1
 
     def save_progress(self):
-        """Called after every right answer: write the game down, or forget
-        the saved game once the adventure is finished."""
+        """Write the game down, after every right answer.
+
+        Once the adventure is finished, the saved game is forgotten instead.
+        """
         j = self.journey
         if j.finished:
             self.saves.clear()
@@ -162,13 +246,23 @@ class App:
             j.saved = self.saves.store(j.to_save())
 
     def toggle_sound(self):
+        """Turn the sound off if it is on, or on if it is off."""
         self.sounds.toggle()
         self._refresh_sound_button()
 
     def _refresh_sound_button(self):
+        """Make the sound button show whether the sound is on."""
         self.sound_btn.set_icon(art.icon("sound_off" if self.sounds.muted else "sound_on", 30))
 
     def click(self, pos):
+        """Pass a tap on to whatever is under it.
+
+        The sound button comes first, then the pause menu if it is up, then the
+        screen. Nothing can be tapped while one screen fades into another.
+
+        Args:
+            pos: Where it was on the board, as (x, y).
+        """
         if self._next is not None:
             return
         if self.sound_btn.hit(pos):
@@ -182,12 +276,16 @@ class App:
             elif self.menu.home.hit(pos):
                 self.sounds.play("click")
                 self.menu = None
-                self.journey = None
-                self.go(lambda: TitleScene(self))
+                self.go(self.stop)
         else:
             self.scene.on_click(pos)
 
     def move(self, pos):
+        """Light up whatever the mouse is over, and choose the mouse pointer.
+
+        Args:
+            pos: Where it was on the board, as (x, y).
+        """
         hot = False
         buttons = [self.sound_btn] + (self.menu.buttons if self.menu else [])
         for b in buttons:
@@ -203,6 +301,15 @@ class App:
                 pass
 
     def key(self, key, char=""):
+        """Deal with a key that was pressed.
+
+        F11, M and Esc work everywhere (but M is just a letter while a name is
+        being typed). Every other key is passed on to the screen.
+
+        Args:
+            key: Which key it was (one of pygame's K_ numbers).
+            char: What it types, or "" if it types nothing.
+        """
         if key == pygame.K_F11:
             self.toggle_fullscreen()
         elif key == pygame.K_m and not self.scene.typing:   # (an M may be part of a name)
@@ -218,6 +325,11 @@ class App:
             self.scene.on_key(key, char)
 
     def _handle(self, event):
+        """Deal with one thing that has happened: a tap, a key, or closing.
+
+        Args:
+            event: What happened, from pygame.
+        """
         if event.type == pygame.QUIT:
             self.running = False
         elif event.type == pygame.KEYDOWN:
@@ -231,7 +343,11 @@ class App:
 
     # -------------------------------------------------------- every frame
     def frame(self, dt):
-        """Move everything on by dt seconds and redraw the board."""
+        """Move everything on a little and redraw the board.
+
+        Args:
+            dt: How many seconds have passed since the last time.
+        """
         if self.menu is None:
             self.scene.update(dt)
         else:
@@ -257,6 +373,7 @@ class App:
             self.board.blit(self._veil, (0, 0))
 
     def run(self):
+        """Keep the game going until it is closed."""
         while self.running:
             dt = min(self.clock.tick(FPS) / 1000.0, 0.05)
             for event in pygame.event.get():

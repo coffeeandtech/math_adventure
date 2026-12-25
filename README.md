@@ -47,7 +47,7 @@ Keys, mostly for grown-ups:
 | Key | What it does |
 | --- | --- |
 | number keys | type the answer instead of clicking it (a number on none of the buttons is a wrong try, as gentle as any other) |
-| `Enter` | when counting out: check the answer, like **Done** |
+| `Enter` | when counting out: check the answer, like **Done** (the one on the number pad works too) |
 | `<` `=` `>` | in Comparing: type the sign |
 | `F11` | full screen on / off |
 | `M` | sound on / off |

@@ -19,7 +19,22 @@ E4, G4 = 329.63, 392.0
 
 
 def _note(freq, dur, vol=0.5, tone=BELL, decay=6.0, attack=0.006):
-    """One note. `freq` may be a number, or a function of 0..1 for a sliding pitch."""
+    """Make one note.
+
+    Args:
+        freq: How high it is, in vibrations a second. This may be a number, or a
+            function of 0..1 (from the start of the note to its end) for a
+            sliding pitch.
+        dur: How long it lasts, in seconds.
+        vol: How loud it is, from 0 to 1.
+        tone: What it is made of: pairs of (times the pitch, how strong), such
+            as BELL or SOFT.
+        decay: How quickly it dies away: bigger is quicker.
+        attack: How long it takes to reach full loudness, in seconds.
+
+    Returns:
+        The sound, as a list of numbers from -1 to 1, RATE of them a second.
+    """
     n = int(RATE * dur)
     out = [0.0] * n
     phase = 0.0
@@ -35,7 +50,16 @@ def _note(freq, dur, vol=0.5, tone=BELL, decay=6.0, attack=0.006):
 
 
 def _mix(parts):
-    """Layer notes on top of each other. parts is a list of (start_seconds, samples)."""
+    """Layer notes on top of each other.
+
+    If that comes out too loud, the whole sound is turned down to fit.
+
+    Args:
+        parts: A list of (when it starts, in seconds; the note).
+
+    Returns:
+        The notes together, as one sound.
+    """
     total = max(int(start * RATE) + len(s) for start, s in parts)
     out = [0.0] * total
     for start, samples in parts:
@@ -49,11 +73,36 @@ def _mix(parts):
 
 
 def _slide(a, b):
+    """Make a pitch that slides evenly from one to another.
+
+    Args:
+        a: The pitch to start from.
+        b: The pitch to end on.
+
+    Returns:
+        A function giving the pitch at each moment, from 0 (start) to 1 (end).
+    """
     return lambda u: a + (b - a) * u
 
 
 def _meow(pitch=1.0):
+    """Make a cat's meow.
+
+    Args:
+        pitch: How high the voice is: 1 is Pumpkin's, and less is lower.
+
+    Returns:
+        The sound, as a list of numbers.
+    """
     def freq(u):  # up quickly, then a slow fall: "mee-ow"
+        """Work out the pitch: up quickly, then a slow fall: "mee-ow".
+
+        Args:
+            u: How far through the meow we are, from 0 to 1.
+
+        Returns:
+            The pitch at that moment.
+        """
         if u < 0.28:
             return pitch * (560 + 400 * (u / 0.28))
         return pitch * (960 - 380 * ((u - 0.28) / 0.72) ** 0.8)
@@ -74,31 +123,51 @@ def _meow(pitch=1.0):
 # ---- feeding the cats in their treehouse
 
 def _kibble():
-    """Kibble tumbling into a bowl: a patter of tiny clinks."""
+    """Make the sound of kibble tumbling into a bowl: tiny clinks.
+
+    Returns:
+        The sound, as a list of numbers.
+    """
     return _mix([(0.045 * i, _note(f, 0.05, 0.2, SOFT, decay=70))
                  for i, f in enumerate((2350, 2780, 2150, 2600, 2420, 2900))])
 
 
 def _pour():
-    """Water pouring into a bowl: little bubbles going bloop, bloop."""
+    """Make the sound of water pouring into a bowl: bloop, bloop.
+
+    Returns:
+        The sound, as a list of numbers.
+    """
     return _mix([(0.075 * i, _note(_slide(f, f * 1.9), 0.07, 0.22, SOFT, decay=26))
                  for i, f in enumerate((330, 380, 350, 410, 370, 430, 390, 450))])
 
 
 def _nom():
-    """A cat eating: a soft, happy munch."""
+    """Make the sound of a cat eating: a soft, happy munch.
+
+    Returns:
+        The sound, as a list of numbers.
+    """
     return _mix([(0.0, _note(_slide(300, 220), 0.09, 0.32, SOFT, decay=18)),
                  (0.13, _note(_slide(280, 200), 0.1, 0.28, SOFT, decay=18))])
 
 
 def _lap():
-    """A cat drinking: two quick little laps."""
+    """Make the sound of a cat drinking: two quick little laps.
+
+    Returns:
+        The sound, as a list of numbers.
+    """
     return _mix([(0.0, _note(_slide(1100, 560), 0.05, 0.2, SOFT, decay=40)),
                  (0.11, _note(_slide(1050, 540), 0.05, 0.18, SOFT, decay=40))])
 
 
 def _purr():
-    """A contented purr: a soft, low rumble, out and in again."""
+    """Make a contented purr: a soft, low rumble, out and in again.
+
+    Returns:
+        The sound, as a list of numbers.
+    """
     n = int(RATE * 1.3)
     out = [0.0] * n
     phase = 0.0
@@ -116,8 +185,20 @@ def _purr():
 # ---- the sounds of the "Uh-oh!" moments (see uh_oh.py)
 
 def _voice(f0, f1, dur, vol=0.26):
-    """A soft, round "oo" of a voice, sliding from pitch f0 to f1, with a
-    little wobble in it: one half of a cartoon "uh-oh"."""
+    """Make one half of a cartoon "uh-oh".
+
+    It is a soft, round "oo" of a voice, sliding from one pitch to another with
+    a little wobble in it.
+
+    Args:
+        f0: The pitch to start from.
+        f1: The pitch to end on.
+        dur: How long it lasts, in seconds.
+        vol: How loud it is, from 0 to 1.
+
+    Returns:
+        The sound, as a list of numbers.
+    """
     n = int(RATE * dur)
     out = [0.0] * n
     phase = 0.0
@@ -132,7 +213,11 @@ def _voice(f0, f1, dur, vol=0.26):
 
 
 def _croak():
-    """A frog's friendly "rib-bit": two short, low, buzzy notes."""
+    """Make a frog's friendly "rib-bit": two short, low, buzzy notes.
+
+    Returns:
+        The sound, as a list of numbers.
+    """
     out = []
     for dur, f0, f1 in ((0.1, 190, 160), (0.16, 230, 170)):
         n = int(RATE * dur)
@@ -148,8 +233,21 @@ def _croak():
 
 
 def _hush(dur, vol, swell=False, seed=1):
-    """A soft rush of air: a puff of snow or cloud, or (with `swell`) the
-    whoosh of something rolling by. Made from gentle noise, always the same."""
+    """Make a soft rush of air: a puff of snow or cloud, or a whoosh.
+
+    It is made from gentle noise, which comes out the same every time.
+
+    Args:
+        dur: How long it lasts, in seconds.
+        vol: How loud it is.
+        swell: True for the whoosh of something rolling by, which grows and
+            fades. False for a puff, which starts at once.
+        seed: Which noise to use: another number gives a slightly different
+            sound.
+
+    Returns:
+        The sound, as a list of numbers.
+    """
     rng = random.Random(seed)
     n = int(RATE * dur)
     out, level = [0.0] * n, 0.0
@@ -163,6 +261,11 @@ def _hush(dur, vol, swell=False, seed=1):
 
 @lru_cache(maxsize=1)   # the sounds come out the same every time, so they are made just once
 def _build():
+    """Make every sound in the game.
+
+    Returns:
+        A dictionary of {the sound's name: the sound}.
+    """
     return {
         "click": _note(700, 0.07, 0.3, SOFT, decay=38),
         "pop": _note(_slide(520, 1040), 0.09, 0.3, SOFT, decay=22),
@@ -204,6 +307,14 @@ def _build():
 
 
 def _wav(samples):
+    """Turn a sound into a sound file, kept in memory, for pygame to play.
+
+    Args:
+        samples: The sound, as a list of numbers from -1 to 1.
+
+    Returns:
+        The file, open at its beginning.
+    """
     data = array.array("h", (int(max(-1.0, min(1.0, v)) * 32000) for v in samples))
     if sys.byteorder == "big":
         data.byteswap()
@@ -221,6 +332,14 @@ class SoundBox:
     """Plays the effects. If the computer has no sound, the game carries on quietly."""
 
     def __init__(self, muted=False):
+        """Get every sound ready to play.
+
+        If the computer cannot play sounds, there are none, and nothing goes
+        wrong.
+
+        Args:
+            muted: True to begin with the sound off.
+        """
         self.muted = muted
         self.sounds = {}
         try:
@@ -233,15 +352,27 @@ class SoundBox:
 
     @property
     def working(self):
+        """Whether this computer can play sounds."""
         return bool(self.sounds)
 
     def play(self, name, volume=1.0):
+        """Play a sound, unless the sound is off.
+
+        Args:
+            name: Which sound (see _build). An unknown one is quietly left out.
+            volume: How loud, from 0 to 1.
+        """
         sound = self.sounds.get(name)
         if sound is not None and not self.muted:
             sound.set_volume(volume)
             sound.play()
 
     def toggle(self):
+        """Turn the sound off if it is on, or on if it is off.
+
+        Returns:
+            True if the sound is off now, otherwise False.
+        """
         self.muted = not self.muted
         if self.muted and self.working:
             pygame.mixer.stop()

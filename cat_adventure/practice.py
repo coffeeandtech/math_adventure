@@ -18,18 +18,37 @@ FILE_NAME = "practice.json"
 
 
 def default_kinds():
-    """What is ticked the first time somebody plays (DEFAULT_KINDS in
-    config.py), or just adding if a grown-up has left that setting empty."""
+    """Find what is ticked the first time somebody plays.
+
+    Returns:
+        The kinds of puzzle in DEFAULT_KINDS in config.py, or just adding if a
+        grown-up has left that setting empty.
+    """
     return tidy_kinds(DEFAULT_KINDS) or ("+",)
 
 
 def beside(save_path):
-    """Where the choice is kept: next to the saved game."""
+    """Work out where the choice is kept: next to the saved game.
+
+    Args:
+        save_path: Where the saved game is kept, or None if games are not kept.
+
+    Returns:
+        The path of the practice file, or None if there is no saved game to be
+        next to.
+    """
     return os.path.join(os.path.dirname(save_path), FILE_NAME) if save_path else None
 
 
 def kept_with(save_path):
-    """The choice that goes with a saved game."""
+    """Fetch the choice that goes with a saved game.
+
+    Args:
+        save_path: Where the saved game is kept, or None if games are not kept.
+
+    Returns:
+        The Practice kept next to that saved game.
+    """
     return Practice(beside(save_path))
 
 
@@ -39,15 +58,29 @@ class Practice:
     path, nothing is ever read or written."""
 
     def __init__(self, path=None):
+        """Start with the usual kinds ticked, then read the player's own choice.
+
+        Args:
+            path: The file the choice is kept in. With None, nothing is ever
+                read or written.
+        """
         self.path = path
         self.kinds = default_kinds()
         self._load()
 
     def choose(self, kinds):
-        """Practise these from now on. At least one kind is needed: given none
-        (or none the game knows), nothing changes and False comes back.
-        Otherwise the choice is written down, and False comes back if that
-        was not possible (the game simply carries on)."""
+        """Practise these kinds of puzzle from now on, and write that down.
+
+        At least one kind is needed. Given none (or none the game knows),
+        nothing changes. If the choice cannot be written down, the game simply
+        carries on with it.
+
+        Args:
+            kinds: The kinds of puzzle to practise (see KINDS in questions.py).
+
+        Returns:
+            True if the choice was made and written down, otherwise False.
+        """
         kinds = tidy_kinds(kinds)
         if not kinds:
             return False
@@ -55,14 +88,21 @@ class Practice:
         return self.save()
 
     def save(self):
-        """Write the choice down. Returns False if that was not possible."""
+        """Write the choice down.
+
+        Returns:
+            True if it was written, or False if that was not possible.
+        """
         if not self.path:
             return False
         return write_json(self.path, dict(version=VERSION, kinds=list(self.kinds)))
 
     def _load(self):
-        """Read the file back, if there is one that can be used. Any kind of
-        puzzle in it that the game does not know is quietly dropped."""
+        """Read the file back, if there is one that can be used.
+
+        Any kind of puzzle in it that the game does not know is quietly dropped.
+        If nothing useful is left, the usual kinds stay ticked.
+        """
         data = read_json(self.path) if self.path else None
         try:
             if data["version"] != VERSION:

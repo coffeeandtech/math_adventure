@@ -34,8 +34,17 @@ BY_LAND = {
 
 
 def nearest(value, low, high=None):
-    """A setting from config.py as the nearest whole number that works: no
-    lower than `low`, and no higher than `high` (if there is a highest)."""
+    """Turn a setting from config.py into the nearest number that works.
+
+    Args:
+        value: The number from config.py. It may be a fraction, or out of range.
+        low: The smallest number that works.
+        high: The biggest number that works, or None if there is no biggest.
+
+    Returns:
+        The nearest whole number to `value` that is no lower than `low` and no
+        higher than `high`.
+    """
     n = max(low, round(value))
     return n if high is None else min(high, n)
 
@@ -45,15 +54,23 @@ PUZZLES = nearest(DANGER_PUZZLES, 1)      # how many puzzles put one right
 
 
 def pick(rng, count=None, per_land=QUESTIONS_PER_LAND, keys=None):
-    """Which lands have an Uh-oh! in a new adventure, and when each comes:
-    {land key: how many of the land's puzzles are solved when it comes}.
+    """Choose which lands have an Uh-oh! in a new adventure, and when.
 
-    `rng` is a random.Random. `count` lands get one (left out, COUNT), out
-    of `keys` (left out, every land), and `per_land` is how many puzzles a
-    land has. An Uh-oh! comes after the first puzzle at the soonest and
-    after the next-to-last at the latest, never before the first or after
-    the last; so with fewer than two puzzles in a land there is no room for
-    one, and there are none."""
+    An Uh-oh! comes after the first puzzle at the soonest and after the
+    next-to-last at the latest, never before the first or after the last. So
+    with fewer than two puzzles in a land there is no room for one, and there
+    are none.
+
+    Args:
+        rng: Where the luck comes from: a random.Random.
+        count: How many lands get one. Left out, it is COUNT, from config.py.
+        per_land: How many puzzles each land has.
+        keys: The keys of the lands to choose from. Left out, every land.
+
+    Returns:
+        A dictionary of {land key: how many of the land's puzzles are solved
+        when its Uh-oh! comes}, in the order of the lands.
+    """
     keys = [key for key in (keys or [land["key"] for land in LANDS]) if key in BY_LAND]
     count = COUNT if count is None else nearest(count, 0, len(keys))
     if per_land < 2:

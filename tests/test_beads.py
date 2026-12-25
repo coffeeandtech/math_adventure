@@ -31,13 +31,33 @@ if pygame is not None:
 
 
 def pieces(cells, crossed=False):
-    """The pieces of beads in a layout, left to right (100, 10, or 1 to 9 for a bar of ones)."""
+    """List the pieces of beads in a layout, from left to right.
+
+    Args:
+        cells: The things to count, as the card lays them out.
+        crossed: True for the pieces that are taken away, False for those that
+            stay.
+
+    Returns:
+        A list with 100 for a hundred square, 10 for a ten bar, and 1 to 9 for a
+        bar of ones.
+    """
     return [kind for kind, _, _, gone, _, _ in sorted(cells, key=lambda c: c[1]) if gone == crossed]
 
 
 def bead_color(piece, gone=False):
-    """The colour of a piece's first bead, taken from a big drawing of it
-    (from a spot on the bead that is neither the rim nor the shine)."""
+    """Find the colour of a piece's first bead, from a big drawing of it.
+
+    The colour is taken from a spot on the bead that is neither the rim nor the
+    shine.
+
+    Args:
+        piece: Which piece to draw: 100, 10, or 1 to 9 for a bar of ones.
+        gone: True for the pale ghost of a piece that is taken away.
+
+    Returns:
+        The colour, as (red, green, blue).
+    """
     bead = 40
     r, end = bead * 0.49, bead / 4
     x, y = 0.5 + bead / 2, 0.5 + end + bead / 2
@@ -47,11 +67,13 @@ def bead_color(piece, gone=False):
 @unittest.skipIf(pygame is None, "pygame is not installed")
 class NumberColorTests(unittest.TestCase):
     def setUp(self):
+        """Start pygame, and open a tiny window if there is none yet."""
         pygame.init()                                  # (for the writing on the buttons)
         if pygame.display.get_surface() is None:
             pygame.display.set_mode((1, 1))
 
     def test_the_colour_of_a_number(self):
+        """Every number wears its bead colour, with writing that shows up."""
         self.assertEqual(number_color(1), (RED, WHITE))
         self.assertEqual(number_color(7), (WHITE_BEAD, INK))      # a white button, so dark writing
         self.assertEqual(number_color(4)[1], INK)                 # yellow: dark writing too
@@ -63,6 +85,7 @@ class NumberColorTests(unittest.TestCase):
         self.assertNotEqual(BEAD_COLORS[4], BEAD_COLORS[10])       # lemon yellow is not gold
 
     def test_right_and_wrong_look_the_same_whatever_the_colour(self):
+        """A right or switched-off button looks the same in every colour."""
         # Switched off, or green for a right answer, a gold button with dark
         # writing looks just like a blue one with white writing.
         for look in ("off", "win"):
@@ -71,6 +94,7 @@ class NumberColorTests(unittest.TestCase):
             self.assertEqual(pygame.image.tobytes(gold, "RGBA"), pygame.image.tobytes(blue, "RGBA"), look)
 
     def test_beads_are_drawn_in_their_colours(self):
+        """The beads, their ghosts and the confetti use the bead colours."""
         for n in range(1, 10):
             self.assertEqual(bead_color(n), BEAD_COLORS[n], n)
         self.assertEqual(bead_color(10), GOLD)
@@ -83,21 +107,45 @@ class NumberColorTests(unittest.TestCase):
 @unittest.skipIf(pygame is None, "pygame is not installed")
 class BeadsInPlayTests(unittest.TestCase):
     def land(self, level, game):
+        """Start a new game and walk into its first land.
+
+        Args:
+            level: Which level: "easy", "medium" or "hard".
+            game: The game every land plays, such as "pick" or "count".
+
+        Returns:
+            The robot, with the first puzzle ready to be answered.
+        """
         bot = Robot()
         bot.start(level, game)
         bot.enter_land()
         return bot
 
     def ask(self, bot, q):
+        """Put this puzzle on the card, instead of one the game makes up.
+
+        Args:
+            bot: The robot that is playing (see Robot in test_playthrough.py).
+            q: The puzzle to ask (see Question in questions.py).
+
+        Returns:
+            The land's screen.
+        """
         bot.app.journey.maker.make = lambda land: q
         bot.scene.ask()
         return bot.scene
 
     def assert_number_colors(self, buttons):
+        """Check that each button wears the colour of the number on it.
+
+        Args:
+            buttons: The buttons to check.
+        """
         for b in buttons:
             self.assertEqual((b.color, b.ink), number_color(int(b.label)), b.label)
 
     def test_answer_buttons_wear_their_numbers_colours(self):
+        """Answer buttons are coloured by their number, not their place."""
         bot = self.land("easy", "pick")
         sc = self.ask(bot, Question(3, 4, "+", (6, 7, 8)))
         self.assertEqual([b.color for b in sc.game.choices], [BEAD_COLORS[6], WHITE_BEAD, BEAD_COLORS[8]])
@@ -108,12 +156,14 @@ class BeadsInPlayTests(unittest.TestCase):
         self.assertEqual({b.color for b in sc.game.choices}, {GOLD})
 
     def test_the_number_line_is_a_bead_stair(self):
+        """The number line runs from a grey 0 up through the bead colours."""
         bot = self.land("easy", "hop")
         sc = self.ask(bot, Question(3, 4, "+", tuple(range(11)), "hop"))
         self.assertEqual([b.color for b in sc.game.choices], [GREY] + [BEAD_COLORS[n] for n in range(1, 11)])
         self.assert_number_colors(sc.game.choices)
 
     def test_the_signs_to_compare_with_are_orange_not_bead_colours(self):
+        """The buttons <, = and > are orange, which is no number's colour."""
         # The signs are not numbers, so they must not wear a number's colour:
         # they are orange, like the "?" they fill in the sum.
         bot = self.land("easy", "pick")
@@ -125,6 +175,7 @@ class BeadsInPlayTests(unittest.TestCase):
                 self.assertNotEqual(button.color, GREY, button.label)   # (0's colour)
 
     def test_47_is_four_ten_bars_and_a_7_bar(self):
+        """Big numbers are laid out as hundreds, then tens, then ones."""
         bot = self.land("hard", "pick")
         sc = bot.scene
         cells = sc._lay_out_beads([[(47, False)]])["cells"]
@@ -137,6 +188,7 @@ class BeadsInPlayTests(unittest.TestCase):
         self.assertEqual(pieces(cells), [10, 10, 10])              # no ones: no bar for them
 
     def test_a_ghost_bar_is_coloured_by_its_own_length(self):
+        """Beads taken away are pale, in the colour of their own bar."""
         bot = self.land("hard", "pick")
         sc = self.ask(bot, Question(50, 23, "-", (25, 26, 27, 28)))
         sc.show_hint()
@@ -150,6 +202,7 @@ class BeadsInPlayTests(unittest.TestCase):
         self.assertEqual(drawn, {(10, False), (7, False), (10, True), (3, True)})   # a pale pink 3-bar
 
     def test_times_with_beads_is_bead_bar_multiplication(self):
+        """A times puzzle lays out one group of bead bars for each time."""
         bot = self.land("hard", "pick")
         sc = self.ask(bot, Question(3, 7, "*", (20, 21, 22, 23)))
         self.assertEqual(pieces(sc.dots["cells"]), [7, 7, 7])      # three white 7-bars
@@ -159,6 +212,7 @@ class BeadsInPlayTests(unittest.TestCase):
         self.assertEqual(pieces(sc.dots["cells"]), [10, 2] * 4)    # four groups of a ten bar and a green 2-bar
 
     def test_counting_out_climbs_the_bead_stair(self):
+        """Counting out ones changes one bar's length and colour as it grows."""
         bot = self.land("hard", "count")
         sc = self.ask(bot, Question(100, 47, "+", (), "count"))
         game = sc.game
@@ -168,8 +222,13 @@ class BeadsInPlayTests(unittest.TestCase):
         self.assertIs(game.plus[1].icon, art.bead_icon(1))
 
         def ones_bar():
-            """How many beads the bar of ones in the tray has (0: there is none).
-            Its colour goes with it: art.beads(n) is drawn in BEAD_COLORS[n]."""
+            """Count the beads on the bar of ones in the tray.
+
+            Its colour goes with it: art.beads(n) is drawn in BEAD_COLORS[n].
+
+            Returns:
+                How many beads the bar has, or 0 if there is no bar.
+            """
             bars = [n for picture, *_ in game._cells for n in range(1, 10) if picture is art.beads(n)]
             self.assertLessEqual(len(bars), 1)
             return bars[0] if bars else 0
@@ -192,10 +251,20 @@ class BeadsInPlayTests(unittest.TestCase):
         bot.run(STEP)                                              # drawn, too
 
     def test_counting_out_changes_ten_ones_into_a_ten(self):
+        """Ten ones become a ten bar, and ten tens a hundred square.
+
+        It also checks that the buttons stop at the most there is room for.
+        """
         # The buttons keep adding past a 9: ten ones change into a ten bar, and
         # ten tens into a hundred square, as beads are exchanged in class. Only
         # the most there is room for stops them.
         def pieces():
+            """List the pieces of beads in the tray, biggest first.
+
+            Returns:
+                A list with 100 for a hundred square, 10 for a ten bar, and 1 to
+                9 for a bar of ones.
+            """
             return sorted((n for picture, *_ in game._cells for n in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 100)
                            if picture is art.beads(n)), reverse=True)
 
@@ -252,6 +321,7 @@ class BeadsInPlayTests(unittest.TestCase):
         bot.run(STEP)                                                # drawn, too
 
     def test_everything_that_can_be_counted_out_fits_in_the_tray(self):
+        """Every number that can be counted out fits inside the tray."""
         # In every land of every level: each number the buttons can count out
         # (up to 299 on Hard, where the biggest number is 200) fits inside the
         # tray's border, and the buttons all fit on the screen.

@@ -34,16 +34,36 @@ SMALL_PRINT = (0, 691, 1280, 26)   # the line of small print at the bottom ("F11
 
 
 def ticked(title):
-    """The kinds of puzzle ticked on the title screen, going by the boxes."""
+    """List the kinds of puzzle ticked on the title screen.
+
+    Args:
+        title: The title screen.
+
+    Returns:
+        The kinds, going by the boxes themselves.
+    """
     return tuple(b.tag for b in title.tick_boxes if b.ticked)
 
 
 def box(title, kind):
+    """Find the tick box for one kind of puzzle.
+
+    Args:
+        title: The title screen.
+        kind: The kind of puzzle: "+", "-", "<>", "*" or "/".
+
+    Returns:
+        The tick box.
+    """
     return next(b for b in title.tick_boxes if b.tag == kind)
 
 
 def stop_for_now(bot):
-    """From the middle of a game, back to the title screen."""
+    """Go from the middle of a game back to the title screen.
+
+    Args:
+        bot: The robot that is playing (see Robot in test_playthrough.py).
+    """
     bot.app.key(pygame.K_ESCAPE)
     bot.run(0.3)
     bot.app.click(bot.app.menu.home.rect.center)
@@ -53,17 +73,23 @@ def stop_for_now(bot):
 @unittest.skipIf(pygame is None, "pygame is not installed")
 class TickBoxTests(unittest.TestCase):
     def setUp(self):
+        """Pick a place for saved games, in a folder that is thrown away."""
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.home = folder.name
         self.path = os.path.join(self.home, "saved_game.json")
 
     def save(self, kinds):
-        """A game to carry on with, asking these kinds of puzzle."""
+        """Save a game to carry on with.
+
+        Args:
+            kinds: The kinds of puzzle it asks.
+        """
         self.assertTrue(SaveFile(self.path).store(dict(level="medium", kinds=kinds, land=1, solved=2, first_try=2,
                                                        here=[], asked=[], dangers={}, fixed=0)))
 
     def test_the_boxes_start_as_the_defaults(self):
+        """The boxes start with the kinds set in config.py ticked."""
         for bot in (Robot(), Robot(self.path)):        # nothing chosen yet, kept or not
             bot.wait_for(scenes.TitleScene)
             title = bot.scene
@@ -75,6 +101,7 @@ class TickBoxTests(unittest.TestCase):
                 self.assertIn(b, title.buttons())    # so they can be tapped, and light up under the mouse
 
     def test_tapping_ticks_and_unticks(self):
+        """Tapping a box ticks or unticks it, and it is remembered."""
         bot = Robot()
         bot.wait_for(scenes.TitleScene)
         title = bot.scene
@@ -96,6 +123,7 @@ class TickBoxTests(unittest.TestCase):
         self.assertEqual(bot.app.practice.kinds, ("-", "<>"))   # remembered straight away
 
     def test_the_last_ticked_box_stays_ticked(self):
+        """The last ticked box shakes instead of being unticked."""
         bot = Robot(self.path)
         bot.tick(("/",))
         title = bot.scene
@@ -122,6 +150,7 @@ class TickBoxTests(unittest.TestCase):
         self.assertEqual(chosen, [("<>", "/"), ("<>",)])  # the second tap on the last one wrote nothing either
 
     def test_a_game_asks_just_what_is_ticked(self):
+        """A new game asks the kinds of puzzle that are ticked."""
         for kinds in (("*",), KINDS, ("-", "/")):
             bot = Robot()
             bot.start("easy", kinds=kinds)
@@ -132,6 +161,7 @@ class TickBoxTests(unittest.TestCase):
         self.assertEqual(bot.app.journey.kinds, default_kinds())
 
     def test_the_choice_is_remembered_for_next_time(self):
+        """The ticks are still there when the game is opened again."""
         bot = Robot(self.path)
         bot.tick(("<>", "*"))                            # written down at once, before any game begins
         with open(os.path.join(self.home, FILE_NAME)) as f:
@@ -144,6 +174,7 @@ class TickBoxTests(unittest.TestCase):
         self.assertEqual(bot.app.journey.kinds, ("<>", "*"))
 
     def test_without_a_save_path_nothing_is_written(self):
+        """With nowhere to keep them, the ticks last for one sitting."""
         here = os.getcwd()
         os.chdir(self.home)
         self.addCleanup(os.chdir, here)
@@ -157,6 +188,7 @@ class TickBoxTests(unittest.TestCase):
         self.assertEqual(ticked(bot.scene), default_kinds())
 
     def test_each_player_has_their_own_choice(self):
+        """Each player's ticks are kept in their own folder."""
         players = Players(os.path.join(self.home, "players"))
         bot = Robot(players=players)
         bot.join("Emma")
@@ -176,6 +208,7 @@ class TickBoxTests(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(player.folder, FILE_NAME)))
 
     def test_ticks_survive_the_shop_and_a_change_of_player(self):
+        """The ticks stay as they were after a trip to another screen."""
         bot = Robot(self.path)
         bot.tick(("-", "/"))
         shop = bot.open_shop()                           # off to the dress-up shop...
@@ -199,6 +232,7 @@ class TickBoxTests(unittest.TestCase):
         self.assertEqual(ticked(bot.scene), ("+", "<>", "/"))
 
     def test_keep_going_carries_on_with_the_saved_kinds(self):
+        """A game that is carried on keeps the kinds it started with."""
         self.save(["+", "<>"])
         Practice(os.path.join(self.home, FILE_NAME)).choose(("/",))   # chosen for some other game
         bot = Robot(self.path)
@@ -216,6 +250,7 @@ class TickBoxTests(unittest.TestCase):
         self.assertEqual(bot.app.practice.kinds, ("-", "*"))   # what was ticked waits for the next new game
 
     def test_new_game_back_and_new_game_again_keeps_the_ticks(self):
+        """Changing your mind about a new game keeps the ticks."""
         self.save(["+", "-", "<>"])
         bot = Robot(self.path)
         bot.wait_for(scenes.TitleScene)
@@ -233,6 +268,7 @@ class TickBoxTests(unittest.TestCase):
         self.assertEqual(bot.app.journey.kinds, ("-", "*", "/"))
 
     def test_everything_fits(self):
+        """Nothing on the title screen touches anything else."""
         players = Players(os.path.join(self.home, "players"))
         player = players.add("Maximilianne")             # as long a name as there is room for
         SaveFile(player.save_path).store(dict(level="hard", kinds=["+"], land=4, solved=0, first_try=0,
@@ -246,6 +282,14 @@ class TickBoxTests(unittest.TestCase):
             title = bot.scene
 
             def drawn(b):   # where a button is drawn, with the darker edge underneath
+                """Find where a button is drawn, with its darker edge below.
+
+                Args:
+                    b: The button.
+
+                Returns:
+                    The rectangle it covers.
+                """
                 return pygame.Rect(b.rect.x, b.rect.y, b.rect.w, b.rect.h + b.LIP)
 
             corner = [drawn(b) for b in (title.shop_btn, title.treehouse_btn, title.back_btn) if b]

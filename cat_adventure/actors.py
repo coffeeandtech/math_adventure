@@ -14,6 +14,16 @@ class Cat:
     """One cat. (x, y) is where its feet are."""
 
     def __init__(self, kind, x, y, scale, flip=False, wearing=()):
+        """Put a cat on the board.
+
+        Args:
+            kind: Which cat: "pumpkin" or "pepper".
+            x: Where to stand, across the board.
+            y: Where the feet are, down the board.
+            scale: How big it is: 1 is the size it is drawn at.
+            flip: True to turn it round, so that its tail is on the left.
+            wearing: The names of the clothes it has on (see wardrobe.py).
+        """
         self.kind = kind
         self.x, self.y = x, y
         self.scale = scale
@@ -33,28 +43,68 @@ class Cat:
 
     # ---- things you can ask a cat to do
     def face(self, expr, seconds=None):
+        """Pull a face.
+
+        Args:
+            expr: Which face: "open", "blink", "happy", "think" or "wow".
+            seconds: How long to keep it before relaxing. Left out, it stays.
+        """
         self.expr, self.expr_left = expr, seconds
 
     def walk_to(self, x, y, seconds, hops=3, delay=0.0, height=None):
+        """Set off for another place, hopping along.
+
+        Args:
+            x: Where to stand, across the board.
+            y: Where the feet are, down the board.
+            seconds: How long the walk takes.
+            hops: How many hops it takes to get there.
+            delay: How long to wait before setting off, in seconds.
+            height: How high each hop is. Left out, it suits the size of the
+                cat.
+        """
         self.move = dict(x0=self.x, y0=self.y, x1=x, y1=y, t=-delay, dur=seconds, hops=hops,
                          height=height if height is not None else 30 * self.scale)
 
     def hop_to(self, x, y, delay=0.0):
+        """Go to another place in one big hop.
+
+        Args:
+            x: Where to stand, across the board.
+            y: Where the feet are, down the board.
+            delay: How long to wait before hopping, in seconds.
+        """
         self.walk_to(x, y, 0.5, hops=1, delay=delay, height=66 * self.scale)
 
     def jump(self, times=1):
+        """Jump for joy on the spot.
+
+        Args:
+            times: How many jumps. With -1, it keeps on jumping.
+        """
         if self.jumps == 0:
             self.jump_t = 0.0
         self.jumps = times
 
     def eat(self, seconds):
-        """Eat (or drink) from a bowl in front of the cat for a while: happy
-        little nods down to the bowl and back up again."""
+        """Eat (or drink) from a bowl in front of the cat for a while.
+
+        The cat gives happy little nods, down to the bowl and back up again.
+
+        Args:
+            seconds: How long to eat for.
+        """
         self.eating = seconds
         self.face("happy", seconds)
 
     def poke(self):
-        """What happens when the player taps a cat."""
+        """Jump, because the player tapped this cat.
+
+        A cat that is already walking or jumping carries on with that instead.
+
+        Returns:
+            True if it jumped, otherwise False.
+        """
         if self.move is None and self.jumps == 0:
             self.jump(1)
             if self.expr == "open":
@@ -63,15 +113,29 @@ class Cat:
         return False
 
     def hit(self, pos):
+        """Check whether a tap landed on this cat.
+
+        Args:
+            pos: Where the tap was on the board, as (x, y).
+
+        Returns:
+            True if it did, otherwise False.
+        """
         w, h = 150 * self.scale, 214 * self.scale
         return abs(pos[0] - self.x) < w / 2 and self.y - h < pos[1] < self.y
 
     @property
     def busy(self):
+        """Whether the cat is on its way somewhere, or about to set off."""
         return self.move is not None
 
     # ---- every frame
     def update(self, dt):
+        """Move the cat on a little: its walk, jumps, face and blinking.
+
+        Args:
+            dt: Seconds since the last time.
+        """
         self.t += dt
         if self.expr_left is not None:
             self.expr_left -= dt
@@ -107,6 +171,11 @@ class Cat:
                     self.jumps -= 1
 
     def draw(self, dst):
+        """Draw the cat, with its shadow on the ground under it.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         expr = self.expr
         if self.blink > 0 and expr in ("open", "think"):
             expr = "blink"
@@ -134,6 +203,12 @@ class Ambient:
     """Small moving touches that make each land feel alive."""
 
     def __init__(self, key):
+        """Scatter the small moving things of a land about.
+
+        Args:
+            key: Which land (see LANDS in config.py). Any other has nothing
+                moving.
+        """
         self.key = key
         self.t = 0.0
         r = random.Random()
@@ -160,6 +235,11 @@ class Ambient:
             self.items = []
 
     def update(self, dt):
+        """Move everything on a little. What falls off the bottom starts again.
+
+        Args:
+            dt: Seconds since the last time.
+        """
         self.t += dt
         if self.key in ("woods", "mountain"):
             for it in self.items:
@@ -168,6 +248,11 @@ class Ambient:
                     it["y"], it["x"] = -20, random.uniform(0, W)
 
     def draw(self, dst):
+        """Draw the land's butterflies, leaves, glints, snow or fireflies.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         t = self.t
         if self.key == "meadow":
             base = art.icon("butterfly", 34)
@@ -218,6 +303,16 @@ class SeasonLife:
     MEADOW = ((84, 452), (1196, 566), (330, 574), (930, 548))   # where the Sunny Meadow's butterflies are
 
     def __init__(self, season, lanes=((0, W),), floor=H + 20, flutters=MEADOW, reach=(70, 28)):
+        """Scatter the season's petals, leaves, snowflakes or butterflies about.
+
+        Args:
+            season: One of SEASONS (see seasons.py).
+            lanes: The strips that things fall down, each as (left edge, right
+                edge).
+            floor: How far down they fall before starting again at the top.
+            flutters: The places that butterflies flutter round, each as (x, y).
+            reach: How far butterflies stray from there, across and up and down.
+        """
         self.season = season
         self.floor = floor
         self.reach = reach
@@ -249,6 +344,11 @@ class SeasonLife:
         self.flutters = [dict(x=x, y=y, ph=r.uniform(0, 6.3)) for x, y in flutters]
 
     def update(self, dt):
+        """Move everything on a little. What reaches the floor starts again.
+
+        Args:
+            dt: Seconds since the last time.
+        """
         self.t += dt
         for it in self.falling:
             it["y"] += it["v"] * dt
@@ -256,6 +356,11 @@ class SeasonLife:
                 it["y"], it["x"] = -20, random.uniform(*it["lane"])
 
     def draw(self, dst):
+        """Draw whatever is falling, and then the butterflies.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         t = self.t
         for it in self.falling:
             img = it["img"]

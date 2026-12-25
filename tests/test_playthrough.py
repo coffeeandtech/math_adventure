@@ -39,15 +39,31 @@ NO_DANGERS = {}     # a game with no Uh-oh! moments (see Robot.start)
 
 
 def worth(kind):
-    """What one of the things to count stands for: a picture is one, and
-    beads are worth what they are (a hundred square 100, a ten bar 10, a 7-bar 7)."""
+    """Tell what one of the things to count stands for.
+
+    A picture is one, and beads are worth what they are: a hundred square 100, a
+    ten bar 10, a 7-bar 7.
+
+    Args:
+        kind: What it is: "pic" for a picture, or the number of beads.
+
+    Returns:
+        How much it adds to the count.
+    """
     return 1 if kind == "pic" else kind
 
 
 def counted(scene, group=None):
-    """What the things to count on the card add up to: (still there, crossed
-    out). Given a `group` (0 for the first box, 1 for the next...), only what
-    is in that one."""
+    """Add up the things to count on the card.
+
+    Args:
+        scene: The land's screen.
+        group: Which box to count: 0 for the first, 1 for the next, and so on.
+            Left out, they are all counted.
+
+    Returns:
+        Two numbers: how much is still there, and how much is crossed out.
+    """
     there = gone = 0
     for kind, _, _, crossed, _, in_group in scene.dots["cells"]:
         if group is not None and in_group != group:
@@ -61,19 +77,44 @@ def counted(scene, group=None):
 
 class Robot:
     def __init__(self, save_path=None, players=None):
+        """Open the game, ready to be played by a robot.
+
+        With no path and no players, nothing is saved.
+
+        Args:
+            save_path: Where to keep the saved game.
+            players: The list of players to pick from (see Players in
+                players.py).
+        """
         # With no path and no players, nothing is saved.
         self.app = App(save_path=save_path, players=players)
 
     @property
     def scene(self):
+        """The screen the game is showing now."""
         return self.app.scene
 
     def run(self, seconds):
+        """Let the game run on for a while.
+
+        Args:
+            seconds: How long, in the game's own time.
+        """
         for _ in range(max(1, round(seconds / STEP))):
             self.app.frame(STEP)
 
     def press(self, button):
-        """Wait for a button to be ready, as a person would, then click it."""
+        """Wait for a button to be ready, as a person would, then click it.
+
+        Args:
+            button: The button to click.
+
+        Returns:
+            Whatever the game's click gives back, which is nothing.
+
+        Raises:
+            AssertionError: The button never became ready.
+        """
         for _ in range(600):
             if button.hit(button.rect.center) and self.app._next is None:
                 return self.app.click(button.rect.center)
@@ -81,6 +122,14 @@ class Robot:
         raise AssertionError(f"button never became clickable: {button.label!r}")
 
     def wait_for(self, kind):
+        """Wait until the game is showing one kind of screen.
+
+        Args:
+            kind: The kind of screen, such as scenes.MapScene.
+
+        Raises:
+            AssertionError: That screen never came.
+        """
         for _ in range(600):
             if isinstance(self.scene, kind) and self.app._next is None:
                 return
@@ -88,7 +137,11 @@ class Robot:
         raise AssertionError(f"never reached {kind.__name__}; stuck on {type(self.scene).__name__}")
 
     def wait_for_question(self):
-        """Wait until the land is ready for an answer, or finished."""
+        """Wait until the land is ready for an answer, or finished.
+
+        Raises:
+            AssertionError: The land never got that far.
+        """
         for _ in range(900):
             sc = self.scene
             if not isinstance(sc, scenes.LandScene) or sc.phase == "done":
@@ -99,14 +152,20 @@ class Robot:
         raise AssertionError("the land never asked its next question")
 
     def start(self, level, game=None, kinds=None, dangers=NO_DANGERS):
-        """Begin a new game (even if there is a saved one to carry on with).
-        Given `kinds`, those boxes are ticked first, so it asks just those
-        kinds of puzzle; given a `game`, every land plays that one, with
-        every kind of puzzle (comparing is still played as "compare", and a
-        sum never is). `dangers` are the lands with an Uh-oh! and when it
-        comes in each, {land key: puzzles solved when it comes}: none at
-        all, unless they are asked for. With None, it has the ones the game
-        picked, at random, as it would for a player."""
+        """Begin a new game, even if there is a saved one to carry on with.
+
+        Args:
+            level: Which level: "easy", "medium" or "hard".
+            game: The game every land plays, with every kind of puzzle.
+                Comparing is still played as "compare", and a sum never is. Left
+                out, each land plays its own.
+            kinds: The kinds of puzzle to tick first, so that it asks just
+                those. Left out, the ticks stay as they are.
+            dangers: The lands with an Uh-oh! and when it comes in each, as
+                {land key: puzzles solved when it comes}. There are none at all,
+                unless they are asked for. With None, it has the ones the game
+                picked by chance, as it would for a player.
+        """
         self.wait_for(scenes.TitleScene)
         if self.scene.new_btn:
             self.press(self.scene.new_btn)
@@ -124,22 +183,34 @@ class Robot:
         self.wait_for(scenes.MapScene)
 
     def tick(self, kinds):
-        """Tap the tick boxes on the title screen until just these kinds of
-        puzzle are ticked: the wanted ones first, then the others off, so
-        there is always one left ticked."""
+        """Tick just these kinds of puzzle on the title screen.
+
+        The wanted ones are ticked first and then the others are taken off, so
+        there is always one left ticked.
+
+        Args:
+            kinds: The kinds of puzzle wanted.
+        """
         boxes = self.scene.tick_boxes
         for box in [b for b in boxes if b.tag in kinds and not b.ticked] + \
                    [b for b in boxes if b.tag not in kinds and b.ticked]:
             self.press(box)
 
     def enter_land(self):
+        """Go from the map into the next land, and wait for its puzzle."""
         self.press(self.scene.go_btn)
         self.wait_for(scenes.LandScene)
         self.wait_for_question()
 
     def answer(self, right=True):
-        """Give an answer, the way the land's game asks for it. Returns the
-        button that gave it."""
+        """Give an answer, the way the land's game asks for it.
+
+        Args:
+            right: True for the right answer, False for a wrong one.
+
+        Returns:
+            The button that gave the answer.
+        """
         sc = self.scene
         if sc.q.game == "count":
             self.count_out(sc.q.answer if right else sc.q.answer - 1 if sc.q.answer else 1)
@@ -150,7 +221,13 @@ class Robot:
         return button
 
     def count_out(self, number):
-        """Tap the "+" buttons of the counting game until they add up to a number."""
+        """Tap the "+" buttons until they add up to a number.
+
+        Whatever was in the tray is taken out first.
+
+        Args:
+            number: The number to count out.
+        """
         game = self.scene.game
         while game.count:
             self.press(game.undo_btn)
@@ -160,39 +237,77 @@ class Robot:
         assert game.count == number
 
     def open_shop(self):
-        """Into the dressing-up shop, from the title screen or the map."""
+        """Go into the dressing-up shop, from the title screen or the map.
+
+        Returns:
+            The shop's screen.
+        """
         self.press(self.scene.shop_btn)
         self.wait_for(scenes.ShopScene)
         return self.scene
 
     def tile(self, name):
-        """The square on the shop's shelves that holds one thing to wear (or,
-        in the treehouse, the square in the tray that holds one thing)."""
+        """Find the square that holds one thing to buy.
+
+        In the shop it is on the shelves, and in the treehouse it is in the
+        tray.
+
+        Args:
+            name: The short name of the thing, such as "crown".
+
+        Returns:
+            The square.
+        """
         return next(t for t in self.scene.tiles if t.tag == name)
 
     def open_treehouse(self):
-        """Into the cats' treehouse, from the title screen or the map."""
+        """Go into the cats' treehouse, from the title screen or the map.
+
+        Returns:
+            The treehouse screen.
+        """
         self.press(self.scene.treehouse_btn)
         self.wait_for(scenes.TreehouseScene)
         return self.scene
 
     def tap_spot(self, spot):
-        """Tap a spot in the treehouse, in the middle of its sparkle."""
+        """Tap a spot in the treehouse, in the middle of its sparkle.
+
+        Args:
+            spot: Which spot, such as "rug" (see SPOTS in treehouse.py).
+        """
         self.app.click(art.SPOT_AREAS[spot][1])
 
     def card(self, name):
-        """A player's card on the "Who is playing?" screen."""
+        """Find a player's card on the "Who is playing?" screen.
+
+        Args:
+            name: The player's name.
+
+        Returns:
+            The card.
+        """
         self.wait_for(scenes.PickScene)
         return next(c for c in self.scene.cards if c.label == name)
 
     def tap_name(self, name):
-        """Spell a name with the letters on the "What is your name?" screen."""
+        """Spell a name with the letters on the "What is your name?" screen.
+
+        Args:
+            name: The name to spell.
+        """
         self.wait_for(scenes.NameScene)
         for letter in name:
             self.press(next(k for k in self.scene.keys if k.tag == letter.upper()))
 
     def join(self, name):
-        """Somebody new joins in, from either of those two screens."""
+        """Have somebody new join in.
+
+        It works from "Who is playing?" and from "What is your name?".
+
+        Args:
+            name: The new player's name.
+        """
         self.run(STEP)
         if isinstance(self.scene, scenes.PickScene):
             self.press(self.scene.new_card)
@@ -201,11 +316,16 @@ class Robot:
         self.wait_for(scenes.TitleScene)
 
     def play_as(self, name):
+        """Pick a player on "Who is playing?", and go to the title screen.
+
+        Args:
+            name: The player's name.
+        """
         self.press(self.card(name))
         self.wait_for(scenes.TitleScene)
 
     def swap(self):
-        """From the title screen, back to "Who is playing?"."""
+        """Go from the title screen back to "Who is playing?"."""
         self.wait_for(scenes.TitleScene)
         self.press(self.scene.player_btn)
         self.wait_for(scenes.PickScene)
@@ -218,18 +338,29 @@ PLUS_MINUS = {"easy": ("hop", list(range(11))), "medium": ("count", [10, 1]), "h
 
 
 def every_land():
-    """An Uh-oh! in every land, coming at every place it can (see Robot.start)."""
+    """Put an Uh-oh! in every land, trying each place it can come.
+
+    Returns:
+        When it comes in each land, as {land key: puzzles solved when it comes}
+        (see Robot.start).
+    """
     return {land["key"]: 1 + i % (QUESTIONS_PER_LAND - 1) for i, land in enumerate(LANDS)}
 
 
 @unittest.skipIf(pygame is None, "pygame is not installed")
 class PlaythroughTests(unittest.TestCase):
     def play_whole_game(self, level, kinds=None, hints=False, uh_ohs=NO_DANGERS, oops=False):
-        """Every puzzle of a whole game, all right first time. Given `kinds`,
-        those are the kinds of puzzle asked. With `hints`, the hint is asked
-        for every time, so that the things to count are drawn as well.
-        `uh_ohs` are the lands with an Uh-oh! (see Robot.start); with `oops`,
-        the first answer to each of their puzzles is a wrong one."""
+        """Play a whole game, with every ordinary puzzle right first time.
+
+        Args:
+            level: Which level: "easy", "medium" or "hard".
+            kinds: The kinds of puzzle to ask. Left out, it asks the ones ticked
+                to begin with.
+            hints: True to ask for the hint every time, so that the things to
+                count are drawn as well.
+            uh_ohs: The lands with an Uh-oh! (see Robot.start).
+            oops: True to give a wrong answer first to each puzzle of an Uh-oh!.
+        """
         bot = Robot()
         bot.start(level, kinds=kinds, dangers=uh_ohs)
         journey = bot.app.journey
@@ -283,10 +414,17 @@ class PlaythroughTests(unittest.TestCase):
         self.assertIsNone(bot.app.journey)
 
     def check_game(self, level, land, sc):
-        """Each puzzle is played with the right game: adding and taking away
-        the same way in every land, as the level says; comparing always as
-        "compare"; and times and sharing with the land's own game (but never
-        "compare")."""
+        """Check that a puzzle is played with the right game.
+
+        Adding and taking away are played the same way in every land, as the
+        level says. Comparing is always "compare". Times and sharing are played
+        with the land's own game, but never "compare".
+
+        Args:
+            level: Which level: "easy", "medium" or "hard".
+            land: Which land, counting from 0.
+            sc: The land's screen, with the puzzle on its card.
+        """
         q, game = sc.q, LAND_GAMES[land]
         where = f"{level} land {land}: {q}"
         if q.op in ("+", "-"):
@@ -303,31 +441,40 @@ class PlaythroughTests(unittest.TestCase):
 
     # The three levels, with an Uh-oh! in every land, and a wrong try at each of its puzzles.
     def test_easy_from_start_to_finish(self):
+        """Easy can be played from the title to the ending."""
         self.play_whole_game("easy", uh_ohs=every_land(), oops=True)
 
     def test_medium_from_start_to_finish(self):
+        """Medium can be played from the title to the ending."""
         self.play_whole_game("medium", uh_ohs=every_land(), oops=True)
 
     def test_hard_from_start_to_finish(self):
+        """Hard can be played from the title to the ending."""
         self.play_whole_game("hard", uh_ohs=every_land(), oops=True)
 
     def test_adding_and_taking_away_in_every_land(self):
+        """A whole game can be played with only adding and taking away."""
         self.play_whole_game("medium", ("+", "-"))           # counted out, even in the comparing land
 
     def test_nothing_but_comparing(self):
+        """A whole game can be played with only comparing."""
         self.play_whole_game("hard", ("<>",), hints=True)    # big numbers: piles of blocks to compare
 
     def test_every_kind_of_puzzle(self):
+        """A whole game can be played with all five kinds of puzzle."""
         self.play_whole_game("medium", KINDS, hints=True,    # pictures for some, blocks for others
                              uh_ohs=None)                    # (and the Uh-oh! moments the game picks)
 
     def test_nothing_but_times(self):
+        """A whole game can be played with only times puzzles."""
         self.play_whole_game("hard", ("*",), hints=True)     # groups of blocks, or one pile when they will not fit
 
     def test_nothing_but_sharing(self):
+        """A whole game can be played with only sharing puzzles."""
         self.play_whole_game("easy", ("/",), hints=True)     # groups of pictures, always out
 
     def test_wrong_answer_is_gentle(self):
+        """A wrong answer brings help and another try, and costs nothing."""
         bot = Robot()
         bot.start("medium", "pick")
         bot.enter_land()
@@ -348,6 +495,7 @@ class PlaythroughTests(unittest.TestCase):
         self.assertEqual(bot.app.journey.first_try, 0)
 
     def test_every_wrong_button_then_the_right_one(self):
+        """Trying every wrong button still leaves the right one to press."""
         for game in ("pick", "hop", "compare", "stars"):
             bot = Robot()
             bot.start("hard", game, ("<>",) if game == "compare" else None)   # "compare" is for comparing
@@ -363,6 +511,7 @@ class PlaythroughTests(unittest.TestCase):
             self.assertEqual(sc.solved, 1, game)
 
     def test_hint_button(self):
+        """Asking for a hint shows things to count, and is no mistake."""
         bot = Robot()
         bot.start("hard")
         bot.enter_land()
@@ -376,6 +525,7 @@ class PlaythroughTests(unittest.TestCase):
         self.assertEqual(counted(sc), (q.a + q.b, 0) if q.op == "+" else (q.answer, q.b))
 
     def test_things_to_count_fit_on_the_card(self):
+        """Things to count fit the card, from 1 + 1 up to 200 - 199."""
         # Pictures up to 20; bigger numbers get hundreds, tens and ones blocks.
         bot = Robot()
         bot.start("hard")
@@ -415,6 +565,7 @@ class PlaythroughTests(unittest.TestCase):
             self.assertLessEqual(sc._sum_width(sc.sum_size), sc.CARD.w - 100, where)
 
     def test_easy_always_shows_pictures(self):
+        """Easy shows the things to count without being asked."""
         bot = Robot()
         bot.start("easy")
         bot.enter_land()
@@ -422,6 +573,7 @@ class PlaythroughTests(unittest.TestCase):
         self.assertIsNone(bot.scene.hint_btn)
 
     def test_typing_the_answer(self):
+        """Answers can be typed, even those with several digits."""
         bot = Robot()
         bot.start("hard", "pick")
         bot.enter_land()
@@ -434,6 +586,7 @@ class PlaythroughTests(unittest.TestCase):
             bot.wait_for_question()
 
     def test_typing_a_three_digit_answer(self):
+        """The first digits of a long answer are not taken for the answer."""
         bot = Robot()
         bot.start("hard")
         q = Question(137, 48, "+", (183, 184, 185, 186))
@@ -447,6 +600,7 @@ class PlaythroughTests(unittest.TestCase):
         self.assertEqual(bot.scene.solved, 1)     # ...but "185" is
 
     def test_typing_a_number_on_no_button_is_a_gentle_wrong_try(self):
+        """Typing a number that is on no button is a gentle wrong try."""
         bot = Robot()
         bot.start("easy", "pick")                 # a few answer buttons to tap
         q = Question(3, 4, "+", (6, 7, 8))
@@ -471,6 +625,7 @@ class PlaythroughTests(unittest.TestCase):
         self.assertEqual(bot.app.journey.first_try, 0)
 
     def test_typed_digits_wait_in_the_sum(self):
+        """Digits show in the sum as they are typed."""
         bot = Robot()
         bot.start("hard", "pick")
         q = Question(137, 48, "+", (183, 184, 185, 186))
@@ -488,6 +643,7 @@ class PlaythroughTests(unittest.TestCase):
         self.assertEqual((sc.phase, sc.solved), ("cheer", 1))
 
     def test_typing_when_counting_out(self):
+        """A typed number is counted out in the tray, and Enter checks it."""
         # Medium and Hard count out adding and taking away. Typing the answer
         # counts it out in the tray, and Enter checks it, like "Done".
         for level, q, too_big in (("medium", Question(23, 14, "+", (), "count"), "120"),
@@ -519,7 +675,44 @@ class PlaythroughTests(unittest.TestCase):
             bot.app.key(pygame.K_RETURN)
             self.assertEqual((sc.phase, sc.solved, sc.tries), ("cheer", 1, 1), level)
 
+    def test_typing_again_straight_after_a_wrong_answer(self):
+        """After Enter, the next digit typed begins a new number."""
+        bot = Robot()
+        bot.start("medium")
+        q = Question(9, 6, "+", (), "count")
+        bot.app.journey.maker.make = lambda land: q
+        bot.enter_land()
+        sc, game = bot.scene, bot.scene.game
+        for char in "12":
+            bot.app.key(getattr(pygame, f"K_{char}"), char)
+        bot.app.key(pygame.K_RETURN)
+        self.assertEqual((sc.phase, sc.tries, sc.typed), ("ask", 1, ""))
+        self.assertEqual((game.count, game.slot()), (12, "12"))   # still in the tray, to be put right
+        bot.run(0.2)                              # no waiting: straight on with another number
+        for char, shown in (("1", "1"), ("5", "15")):
+            bot.app.key(getattr(pygame, f"K_{char}"), char)
+            self.assertEqual((game.slot(), sc.tries), (shown, 1))   # 15, not 1215
+        bot.app.key(pygame.K_RETURN)
+        self.assertEqual((sc.phase, sc.solved, sc.tries), ("cheer", 1, 1))
+
+    def test_a_tap_straight_after_typing_is_not_lost(self):
+        """Tapping "+1" or the rub-out button adds to what was typed."""
+        bot = Robot()
+        bot.start("medium")
+        q = Question(9, 6, "+", (), "count")
+        bot.app.journey.maker.make = lambda land: q
+        bot.enter_land()
+        bot.run(1)                                # (the buttons have all popped in)
+        game = bot.scene.game
+        for button, count in ((game.plus[1], 4), (game.undo_btn, 2)):
+            bot.app.key(pygame.K_3, "3")
+            bot.app.click(button.rect.center)
+            self.assertEqual((game.count, game.slot()), (count, str(count)))
+            bot.run(1.2)                          # the typing is over, and does not come back
+            self.assertEqual((game.count, game.slot()), (count, str(count)))
+
     def test_pause_menu(self):
+        """The pause menu freezes the game, and can carry on or stop it."""
         bot = Robot()
         bot.start("easy")
         bot.app.key(pygame.K_ESCAPE)
@@ -537,6 +730,7 @@ class PlaythroughTests(unittest.TestCase):
         self.assertFalse(bot.app.running)
 
     def test_sound_button(self):
+        """The sound button and the M key switch the sound off and on."""
         bot = Robot()
         bot.run(0.5)
         self.assertFalse(bot.app.sounds.muted)
@@ -546,6 +740,7 @@ class PlaythroughTests(unittest.TestCase):
         self.assertFalse(bot.app.sounds.muted)
 
     def test_tapping_a_cat_makes_it_jump(self):
+        """A cat that is tapped jumps, and comes down again."""
         bot = Robot()
         bot.run(0.5)
         cat = bot.scene.cats[0]
@@ -555,6 +750,7 @@ class PlaythroughTests(unittest.TestCase):
         self.assertEqual(cat.jumps, 0)
 
     def test_full_screen_and_back(self):
+        """F11 fills the whole screen, and goes back to a window."""
         bot = Robot()
         bot.run(0.1)
         bot.app._present()
@@ -571,6 +767,7 @@ class PlaythroughTests(unittest.TestCase):
         self.assertEqual(pygame.display.get_surface().get_size(), before)
 
     def test_window_stretching(self):
+        """The picture is never squashed, whatever shape the window is."""
         bot = Robot()
         for size in ((1920, 1080), (1000, 900), (640, 360), (W, H)):
             pygame.display.set_mode(size, pygame.RESIZABLE)
@@ -591,11 +788,21 @@ class UhOhTests(unittest.TestCase):
     puzzles put it right (see dangers.py)."""
 
     def setUp(self):
+        """Pick a place for the saved game, in a folder that is thrown away."""
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.path = os.path.join(folder.name, "saved_game.json")
 
     def wait_for_phase(self, bot, phase):
+        """Wait until the land gets to one part of a puzzle.
+
+        Args:
+            bot: The robot that is playing.
+            phase: Which part, such as "ask", "cheer" or "uhoh".
+
+        Raises:
+            AssertionError: The land never got to it.
+        """
         for _ in range(600):
             if bot.scene.phase == phase:
                 return
@@ -603,7 +810,11 @@ class UhOhTests(unittest.TestCase):
         raise AssertionError(f"the land never got to {phase!r}; stuck on {bot.scene.phase!r}")
 
     def finish_land(self, bot):
-        """Solve every puzzle left in this land, then go on to the map."""
+        """Solve every puzzle left in this land, then go on to the map.
+
+        Args:
+            bot: The robot that is playing.
+        """
         while bot.scene.phase != "done":
             bot.answer()
             bot.wait_for_question()
@@ -611,7 +822,16 @@ class UhOhTests(unittest.TestCase):
         bot.wait_for(scenes.MapScene)
 
     def stop_for_now_and_keep_going(self, bot):
-        """Esc, "Stop for now", then "Keep going!" and into the land again."""
+        """Stop in the middle of a land, then come straight back to it.
+
+        It is Esc, "Stop for now", then "Keep going!" and into the land again.
+
+        Args:
+            bot: The robot that is playing.
+
+        Returns:
+            The land's screen, which is a new one.
+        """
         bot.app.key(pygame.K_ESCAPE)
         self.assertTrue(bot.app.menu.saved)
         bot.run(0.3)
@@ -624,6 +844,7 @@ class UhOhTests(unittest.TestCase):
         return bot.scene
 
     def test_it_comes_and_is_put_right(self):
+        """An Uh-oh! comes at its time, and its puzzles put it right."""
         key = LANDS[0]["key"]
         bot = Robot()
         bot.start("medium", dangers={key: 2})
@@ -667,6 +888,7 @@ class UhOhTests(unittest.TestCase):
         self.assertEqual((j.land, j.stars, j.first_try), (1, every, every))
 
     def test_a_wrong_answer_does_not_make_it_worse(self):
+        """Wrong answers and waiting change nothing about an Uh-oh!."""
         bot = Robot()
         bot.start("easy", "pick", dangers={LANDS[0]["key"]: 1})
         bot.enter_land()
@@ -681,6 +903,7 @@ class UhOhTests(unittest.TestCase):
         self.assertEqual((sc.danger.steps, bot.app.journey.stars, bot.app.journey.first_try), (1, 2, 1))
 
     def test_hints_and_typing_put_it_right_too(self):
+        """The hint and the keyboard work in an Uh-oh! as they always do."""
         bot = Robot()
         bot.start("hard", "pick", dangers={LANDS[0]["key"]: 1})
         bot.enter_land()
@@ -697,6 +920,7 @@ class UhOhTests(unittest.TestCase):
         self.assertEqual((sc.solved, bot.app.journey.fixed, sc.danger.steps), (1, 1, 1))
 
     def test_counting_out_puts_it_right_too(self):
+        """The puzzles of an Uh-oh! can be counted out."""
         bot = Robot()
         bot.start("medium", kinds=("+", "-"), dangers={LANDS[1]["key"]: 3})
         bot.enter_land()
@@ -715,6 +939,7 @@ class UhOhTests(unittest.TestCase):
         self.assertEqual((bot.app.journey.fixed, sc.danger.steps), (1, 1))
 
     def test_its_puzzles_on_the_stars_leave_the_picture_alone(self):
+        """The star picture waits while an Uh-oh! is put right."""
         bot = Robot()
         bot.start("medium", "stars", dangers={LANDS[0]["key"]: 2})
         bot.enter_land()
@@ -738,6 +963,7 @@ class UhOhTests(unittest.TestCase):
         self.assertEqual(game.lit, game.path[:3])
 
     def test_pausing_in_the_middle_of_one(self):
+        """The pause menu freezes an Uh-oh! as it comes."""
         bot = Robot()
         bot.start("easy", dangers={LANDS[0]["key"]: 1})
         bot.enter_land()
@@ -753,6 +979,7 @@ class UhOhTests(unittest.TestCase):
         self.assertTrue(sc.fixing)
 
     def test_stopping_for_now_and_coming_back_to_it(self):
+        """A half-finished Uh-oh! is still half finished another day."""
         first, second = LANDS[0]["key"], LANDS[1]["key"]
         bot = Robot(self.path)
         bot.start("hard", dangers={first: 1, second: 3})
@@ -788,6 +1015,7 @@ class UhOhTests(unittest.TestCase):
         self.assertEqual((game["land"], game["solved"], game["fixed"]), (2, 0, 0))
 
     def test_coming_back_before_any_of_its_puzzles_are_solved(self):
+        """An Uh-oh! that had only just come arrives again another day."""
         bot = Robot(self.path)
         bot.start("medium", dangers={LANDS[0]["key"]: 2})
         bot.enter_land()
@@ -804,6 +1032,7 @@ class UhOhTests(unittest.TestCase):
         self.assertEqual((sc.fixing, sc.danger.steps), (True, 0))
 
     def test_one_in_the_last_land_then_the_end(self):
+        """An Uh-oh! just before the last puzzle still leads to the ending."""
         key = LANDS[-1]["key"]
         SaveFile(self.path).store(dict(level="easy", kinds=("+", "-", "<>"), land=len(LANDS) - 1,
                                        solved=QUESTIONS_PER_LAND - 2, first_try=3, here=[], asked=[],
@@ -836,18 +1065,41 @@ class UhOhTests(unittest.TestCase):
 @unittest.skipIf(pygame is None, "pygame is not installed")
 class SavedGameTests(unittest.TestCase):
     def setUp(self):
+        """Pick a place for the saved game, in a folder that is thrown away."""
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.path = os.path.join(folder.name, "saved_game.json")
 
     def saved(self):
+        """Read the saved game.
+
+        Returns:
+            What is in it, or None if there is none.
+        """
         return SaveFile(self.path).load()
 
     def save(self, **game):
+        """Save a game for the robot to carry on with.
+
+        Args:
+            **game: What is in it (see SaveFile in saves.py). Anything left out
+                is filled in, except the level, the land and the puzzles solved.
+        """
         self.assertTrue(SaveFile(self.path).store(dict(dict(kinds=("+", "-", "<>"), first_try=0, here=[], asked=[],
                                                             dangers={}, fixed=0), **game)))
 
+    def stop_for_now(self, bot):
+        """Press Esc, then "Stop for now".
+
+        Args:
+            bot: The robot that is playing.
+        """
+        bot.app.key(pygame.K_ESCAPE)
+        bot.run(0.3)
+        bot.app.click(bot.app.menu.home.rect.center)
+
     def test_saving_and_carrying_on(self):
+        """A game is saved as it goes, and carries on where it stopped."""
         bot = Robot(self.path)
         bot.start("medium")
         bot.enter_land()
@@ -894,6 +1146,7 @@ class SavedGameTests(unittest.TestCase):
         self.assertEqual((bot.app.journey.land, bot.app.journey.solved), (1, 0))
 
     def test_carrying_on_asks_the_same_kinds_of_puzzle(self):
+        """A game that is carried on asks the kinds it started with."""
         bot = Robot(self.path)
         bot.start("easy", kinds=("/", "*"))
         bot.enter_land()
@@ -908,6 +1161,7 @@ class SavedGameTests(unittest.TestCase):
         self.assertEqual(bot.scene.q.op, plan(("*", "/"), LAND_GAMES)[0][0])
 
     def test_a_game_saved_by_an_older_version_is_not_offered(self):
+        """A game saved by an older version is not there to carry on with."""
         with open(self.path, "w") as f:                  # as it was written then: no Uh-oh! moments in it
             json.dump(dict(version=2, level="medium", kinds=["+", "-"], land=3, solved=2, first_try=2,
                            here=[[29, "-", 4], [33, "-", 3]], asked=[[20, "+", 5], [29, "-", 4], [33, "-", 3]]), f)
@@ -917,6 +1171,7 @@ class SavedGameTests(unittest.TestCase):
         self.assertEqual(len(bot.scene.level_btns), 3)
 
     def test_finishing_the_adventure_forgets_the_saved_game(self):
+        """Once the adventure is over, there is nothing to carry on with."""
         self.save(level="easy", land=len(LANDS) - 1, solved=QUESTIONS_PER_LAND - 1, first_try=3)
         bot = Robot(self.path)
         bot.wait_for(scenes.TitleScene)
@@ -937,6 +1192,7 @@ class SavedGameTests(unittest.TestCase):
         self.assertIsNone(bot.scene.back_btn)
 
     def test_a_new_game_keeps_the_old_one_until_its_first_star(self):
+        """The old game is safe until the new one has a star."""
         self.save(level="hard", land=2, solved=1, first_try=7)
         bot = Robot(self.path)
         bot.wait_for(scenes.TitleScene)
@@ -955,6 +1211,7 @@ class SavedGameTests(unittest.TestCase):
         self.assertEqual((game["level"], game["land"], game["solved"]), ("easy", 0, 1))
 
     def test_a_damaged_save_is_ignored(self):
+        """A damaged saved game is ignored, and a good one replaces it."""
         with open(self.path, "w") as f:
             f.write("{oops")
         bot = Robot(self.path)
@@ -966,6 +1223,7 @@ class SavedGameTests(unittest.TestCase):
         self.assertEqual(self.saved()["solved"], 1)      # and a good one takes its place
 
     def test_stopping_for_now_and_coming_back(self):
+        """"Stop for now" goes to the title screen, and Enter carries on."""
         bot = Robot(self.path)
         bot.start("easy")
         bot.enter_land()
@@ -989,7 +1247,92 @@ class SavedGameTests(unittest.TestCase):
         bot.wait_for(scenes.MapScene)
         self.assertEqual(bot.app.journey.stars, 1)
 
+    def test_stopping_while_a_typed_answer_is_waiting(self):
+        """An answer typed just before "Stop for now" still counts."""
+        bot = Robot(self.path)
+        bot.start("easy")
+        q = Question(3, 2, "-", tuple(range(11)), "hop")
+        bot.app.journey.maker.make = lambda land: q
+        bot.enter_land()
+        bot.app.key(pygame.K_1, "1")                     # it could be the start of 10, so the game waits a moment
+        bot.run(0.6)
+        self.assertEqual(bot.scene.solved, 0)
+        self.stop_for_now(bot)                           # the wait ends as the screen fades away
+        bot.wait_for(scenes.TitleScene)
+        self.assertIsNone(bot.app.journey)
+        self.assertEqual(self.saved()["solved"], 1)
+        self.assertIn("1 star ", bot.scene.resume_btn.sub + " ")
+
+    def test_stopping_after_the_very_last_answer_goes_to_the_ending(self):
+        """There is no coming back to the ending, so it is not skipped."""
+        last = dict(level="easy", land=len(LANDS) - 1, solved=QUESTIONS_PER_LAND - 1)
+        for typed in (False, True):                      # the last answer tapped, or typed and still waiting
+            self.save(**last)
+            bot = Robot(self.path)
+            bot.wait_for(scenes.TitleScene)
+            bot.press(bot.scene.resume_btn)
+            bot.wait_for(scenes.MapScene)
+            q = Question(3, 2, "-", tuple(range(11)), "hop")
+            bot.app.journey.maker.make = lambda land: q
+            bot.enter_land()
+            if typed:
+                bot.app.key(pygame.K_1, "1")
+                bot.run(0.6)
+            else:
+                bot.answer()
+                bot.run(0.5)
+            self.assertEqual(bot.app.journey.finished, not typed)
+            self.stop_for_now(bot)
+            bot.wait_for(scenes.FinaleScene)
+            self.assertIsNone(self.saved())
+            self.assertEqual(bot.app.journey.stars, len(LANDS) * QUESTIONS_PER_LAND)
+            self.stop_for_now(bot)                       # from the ending, it goes to the title screen
+            bot.wait_for(scenes.TitleScene)
+            self.assertIsNone(bot.app.journey)
+            self.assertIsNone(bot.scene.resume_btn)
+
+    def test_enter_on_the_number_pad(self):
+        """Enter on the number pad does all that the other Enter does."""
+        def enter_when_ready(button):
+            """Wait for a button to be ready, then press Enter.
+
+            Args:
+                button: The button that Enter stands for.
+            """
+            for _ in range(600):
+                if button.hit(button.rect.center) and bot.app._next is None:
+                    break
+                bot.run(STEP)
+            bot.app.key(pygame.K_KP_ENTER, "\r")
+
+        bot = Robot()
+        bot.wait_for(scenes.TitleScene)
+        bot.press(bot.scene.level_btns[0])
+        bot.wait_for(scenes.StoryScene)
+        for _ in bot.scene.pages:                        # through the story...
+            enter_when_ready(bot.scene.next_btn)
+        bot.wait_for(scenes.MapScene)
+
+        self.save(level="medium", kinds=("+",), land=0, solved=QUESTIONS_PER_LAND - 1)
+        bot = Robot(self.path)
+        bot.wait_for(scenes.TitleScene)
+        enter_when_ready(bot.scene.resume_btn)           # ..."Keep going!"...
+        bot.wait_for(scenes.MapScene)
+        enter_when_ready(bot.scene.go_btn)               # ...into the land...
+        bot.wait_for(scenes.LandScene)
+        bot.wait_for_question()
+        sc = bot.scene
+        for char in str(sc.q.answer):
+            bot.app.key(getattr(pygame, f"K_KP{char}"), char)
+        bot.app.key(pygame.K_KP_ENTER, "\r")             # ...to check the answer...
+        self.assertEqual((sc.phase, sc.solved, sc.tries), ("cheer", QUESTIONS_PER_LAND, 0))
+        bot.wait_for_question()
+        enter_when_ready(sc.next_btn)                    # ...and on to the next land
+        bot.wait_for(scenes.MapScene)
+        self.assertEqual(bot.app.journey.land, 1)
+
     def test_without_a_save_file_nothing_is_saved(self):
+        """With nowhere to save, the menu does not say the game is saved."""
         bot = Robot()
         bot.start("easy")
         bot.enter_land()
@@ -1004,6 +1347,7 @@ class DressUpTests(unittest.TestCase):
     HAT, TIE = "party_hat", "bow_tie"
 
     def setUp(self):
+        """Pick a place to save, and find the cheapest and dearest clothes."""
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.path = os.path.join(folder.name, "saved_game.json")
@@ -1011,6 +1355,7 @@ class DressUpTests(unittest.TestCase):
         self.dear = max(PRICES, key=PRICES.get)
 
     def test_every_right_answer_earns_a_star_to_spend(self):
+        """A right answer earns a star, which is saved straight away."""
         bot = Robot(self.path)
         bot.start("medium")
         self.assertFalse(bot.scene.shop_btn.tempting)    # nothing to spend yet
@@ -1031,6 +1376,7 @@ class DressUpTests(unittest.TestCase):
         self.assertEqual(bot.scene.shop_btn.tempting, PRICES[self.cheap] <= QUESTIONS_PER_LAND)
 
     def test_trying_things_on_is_free(self):
+        """Clothes can be tried on for nothing, and are not kept."""
         bot = Robot()
         shop = bot.open_shop()
         pumpkin, pepper = shop.cats
@@ -1054,6 +1400,7 @@ class DressUpTests(unittest.TestCase):
         self.assertEqual([cat.wearing for cat in bot.scene.cats], [(), ()])   # what was tried on stayed behind
 
     def test_buying_and_wearing(self):
+        """Clothes that are bought are worn everywhere, by either cat."""
         hat, tie = self.HAT, self.TIE
         bot = Robot(self.path)
         w = bot.app.wardrobe
@@ -1104,6 +1451,7 @@ class DressUpTests(unittest.TestCase):
         self.assertIn("2 stars", bot.scene.resume_btn.sub)
 
     def test_too_dear(self):
+        """Something one star too dear cannot be bought."""
         bot = Robot()
         w = bot.app.wardrobe
         w.earn(PRICES[self.dear] - 1)
@@ -1122,6 +1470,7 @@ class DressUpTests(unittest.TestCase):
         self.assertEqual(w.owned, {self.cheap})
 
     def test_esc_leaves_the_shop(self):
+        """Esc leaves the shop, instead of pausing."""
         bot = Robot()
         bot.start("easy")
         bot.open_shop()
@@ -1132,6 +1481,7 @@ class DressUpTests(unittest.TestCase):
         self.assertIsNotNone(bot.app.menu)
 
     def test_stars_and_clothes_outlast_the_adventure(self):
+        """Stars and clothes are kept when the adventure is over."""
         # A game saved before there was a shop: the stars in it are there to spend.
         almost = len(LANDS) * QUESTIONS_PER_LAND - 1
         SaveFile(self.path).store(dict(level="easy", kinds=("+", "-", "<>"), land=len(LANDS) - 1,
@@ -1162,6 +1512,7 @@ class DressUpTests(unittest.TestCase):
         self.assertEqual(Wardrobe(beside(self.path)).stars, left + 1)
 
     def test_every_outfit_can_be_drawn(self):
+        """Everything to wear can be drawn, on either cat at any size."""
         Robot()
         board = pygame.Surface((W, H))
         self.assertEqual(set(art._CLOTHES), set(ITEMS))
@@ -1188,12 +1539,14 @@ class TreehouseTests(unittest.TestCase):
     LAMP, BED = "lantern", "royal_bed"           # a cheap light, and the dearest bed
 
     def setUp(self):
+        """Pick a place for the saved game, in a folder that is thrown away."""
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.home = folder.name
         self.path = os.path.join(self.home, "saved_game.json")
 
     def test_the_way_in_and_out(self):
+        """The treehouse leads back to the screen it was opened from."""
         bot = Robot()
         bot.wait_for(scenes.TitleScene)
         self.assertFalse(bot.scene.treehouse_btn.tempting)   # nothing to spend yet
@@ -1210,6 +1563,7 @@ class TreehouseTests(unittest.TestCase):
         bot.wait_for(scenes.MapScene)
 
     def test_every_sparkle_opens_its_tray(self):
+        """Tapping a spot brings up its tray, and tapping away shuts it."""
         bot = Robot()
         bot.wait_for(scenes.TitleScene)
         house = bot.open_treehouse()
@@ -1234,6 +1588,7 @@ class TreehouseTests(unittest.TestCase):
         self.assertEqual(house.tiles, [])
 
     def test_trying_is_free_and_nothing_tried_is_kept(self):
+        """Things can be tried for nothing, and are not kept."""
         bot = Robot()
         bot.wait_for(scenes.TitleScene)
         house = bot.open_treehouse()
@@ -1265,6 +1620,7 @@ class TreehouseTests(unittest.TestCase):
         self.assertEqual(bot.open_treehouse().things(), ())
 
     def test_buying_puts_it_in_for_good(self):
+        """A thing that is bought is still there another day."""
         bot = Robot(self.path)
         w, th = bot.app.wardrobe, bot.app.treehouse
         w.earn(TREEHOUSE_PRICES[self.LAMP] + 1)
@@ -1291,6 +1647,7 @@ class TreehouseTests(unittest.TestCase):
         self.assertNotIn("light", house.empty())
 
     def test_swapping_and_taking_out(self):
+        """Things already bought can be swapped and taken out for nothing."""
         bot = Robot()
         w, th = bot.app.wardrobe, bot.app.treehouse
         w.earn(TREEHOUSE_PRICES["swing"] + TREEHOUSE_PRICES["slide"])
@@ -1308,6 +1665,7 @@ class TreehouseTests(unittest.TestCase):
         self.assertEqual(w.stars, 0)                         # and nothing is paid twice
 
     def test_esc_puts_the_tray_away_then_leaves(self):
+        """Esc puts the tray away first, and then leaves."""
         bot = Robot()
         bot.start("easy")
         house = bot.open_treehouse()
@@ -1321,6 +1679,7 @@ class TreehouseTests(unittest.TestCase):
         bot.wait_for(scenes.MapScene)
 
     def test_each_player_has_their_own_treehouse_with_their_name_on_it(self):
+        """Each player has a treehouse, with their name on its sign."""
         players = Players(os.path.join(self.home, "players"))
         bot = Robot(players=players)
         bot.join("Emma")
@@ -1347,6 +1706,7 @@ class TreehouseTests(unittest.TestCase):
         self.assertLessEqual(text_width(sign.sign, sign.sign_size), art.SIGN[2] - 20)   # it fits on the sign
 
     def test_everything_can_be_drawn(self):
+        """Everything for the treehouse can be drawn, alone and together."""
         bot = Robot()
         board = pygame.Surface((W, H))
         self.assertEqual(set(art._THINGS) | set(art._WALLPAPERS), set(THINGS))
@@ -1385,8 +1745,15 @@ class FeedingTests(unittest.TestCase):
     BOWLS = ("plain_bowls", "fish_bowls", "paw_bowls", "golden_bowls")
 
     def with_bowls(self, *keys):
-        """Into the treehouse, with these bowls bought (the last put in), and
-        a star to spare."""
+        """Go into the treehouse with some bowls, and a star to spare.
+
+        Args:
+            *keys: The bowls to buy, such as "fish_bowls". The last is the one
+                put in.
+
+        Returns:
+            The robot, and the treehouse screen.
+        """
         bot = Robot()
         bot.app.wardrobe.earn(sum(TREEHOUSE_PRICES[key] for key in keys) + 1)
         for key in keys:
@@ -1397,15 +1764,38 @@ class FeedingTests(unittest.TestCase):
         return bot, house
 
     def ready(self, house):
-        """Is the Feed button there, and can it be pressed?"""
+        """Tell whether the Feed button is there and can be pressed.
+
+        Args:
+            house: The treehouse screen.
+
+        Returns:
+            True if it can.
+        """
         return bool(house.feed_btn and house.feed_btn.enabled and house.feed_btn.hit(house.feed_btn.rect.center))
 
     def at_home(self, house):
-        """Are the cats back on the rug, as they were before?"""
+        """Tell whether the cats are back on the rug, as they were before.
+
+        Args:
+            house: The treehouse screen.
+
+        Returns:
+            True if both are in their places and keeping still.
+        """
         return [(cat.x, cat.y, cat.flip) for cat in house.cats] == house.seats and not any(c.busy for c in house.cats)
 
     def until_fed(self, bot, house, most=8.0):
-        """Let feeding time run on until it is over. How long did it take?"""
+        """Let feeding time run on until it is over.
+
+        Args:
+            bot: The robot that is playing.
+            house: The treehouse screen.
+            most: The longest it may take, in seconds.
+
+        Returns:
+            How long it took, in seconds.
+        """
         t = 0.0
         while house.meal is not None:
             bot.run(STEP)
@@ -1414,6 +1804,7 @@ class FeedingTests(unittest.TestCase):
         return t
 
     def test_the_bowls_are_a_spot_of_their_own(self):
+        """The bowls sit in front, with the Feed button clear of all spots."""
         self.assertEqual(in_spot("bowls"), list(self.BOWLS))
         self.assertLess(list(SPOTS).index("bed"), list(SPOTS).index("bowls"))   # drawn after the bed and rug...
         self.assertLess(list(SPOTS).index("rug"), list(SPOTS).index("bowls"))   # ...so they sit in front
@@ -1423,6 +1814,7 @@ class FeedingTests(unittest.TestCase):
         self.assertGreater(feed.h, 48)
 
     def test_no_bowls_no_feeding(self):
+        """There is no feeding until some bowls have been bought."""
         bot = Robot()
         bot.app.wardrobe.earn(TREEHOUSE_PRICES["golden_bowls"])
         bot.wait_for(scenes.TitleScene)
@@ -1442,6 +1834,7 @@ class FeedingTests(unittest.TestCase):
         self.assertEqual(bot.app.wardrobe.stars, 0)
 
     def test_feeding_time(self):
+        """The cats eat, drink and go back to the rug, and it is free."""
         bot, house = self.with_bowls("plain_bowls")
         self.assertTrue(self.ready(house))
         self.assertTrue(self.at_home(house))
@@ -1468,6 +1861,7 @@ class FeedingTests(unittest.TestCase):
         self.assertTrue(self.at_home(house) and self.ready(house))
 
     def test_no_feed_button_while_the_tray_is_out(self):
+        """The Feed button goes away while the tray is out."""
         bot, house = self.with_bowls("fish_bowls")
         bot.tap_spot("light")
         bot.run(0.5)
@@ -1479,6 +1873,7 @@ class FeedingTests(unittest.TestCase):
         self.assertTrue(self.ready(house))
 
     def test_the_tray_comes_out_mid_meal(self):
+        """The cats carry on eating when the tray comes out."""
         bot, house = self.with_bowls("paw_bowls")
         bot.press(house.feed_btn)
         bot.run(2.0)
@@ -1492,6 +1887,7 @@ class FeedingTests(unittest.TestCase):
         self.assertTrue(self.ready(house))
 
     def test_the_bowls_are_changed_mid_meal(self):
+        """The cats carry on eating when the bowls are changed."""
         bot, house = self.with_bowls("plain_bowls", "golden_bowls")
         bot.press(house.feed_btn)
         bot.run(2.0)
@@ -1511,6 +1907,7 @@ class FeedingTests(unittest.TestCase):
         self.assertTrue(self.ready(house))
 
     def test_the_bowls_are_taken_out_mid_meal(self):
+        """The cats go back to the rug when the bowls are taken away."""
         for when in (0.5, 1.0, 2.0, 4.0):                    # filling, trotting over, eating, purring
             bot, house = self.with_bowls("paw_bowls")
             bot.press(house.feed_btn)
@@ -1526,6 +1923,7 @@ class FeedingTests(unittest.TestCase):
             self.assertIsNone(house.feed_btn)
 
     def test_a_cat_is_tapped_mid_meal(self):
+        """Tapping the cats while they eat does not upset the meal."""
         bot, house = self.with_bowls("golden_bowls")
         bot.press(house.feed_btn)
         for when in (0.3, 0.9, 1.5, 0.8, 1.0, 0.5):          # all the way through: waiting, trotting, eating...
@@ -1538,6 +1936,7 @@ class FeedingTests(unittest.TestCase):
         self.assertTrue(self.ready(house))
 
     def test_leaving_mid_meal(self):
+        """Leaving while the cats eat does no harm."""
         for leave in ("done", "esc"):
             bot, house = self.with_bowls("fish_bowls")
             bot.press(house.feed_btn)
@@ -1559,11 +1958,13 @@ class SeasonScreensTests(unittest.TestCase):
     """The title screen, "Who is playing?" and the treehouse in every season."""
 
     def setUp(self):
+        """Make a folder for the players, which is thrown away afterwards."""
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.home = folder.name
 
     def test_every_season_can_be_drawn(self):
+        """The title screen and the treehouse can be drawn in every season."""
         board = pygame.Surface((W, H))
         for season in SEASONS:
             with mock.patch.object(config, "SEASON", season):
@@ -1594,6 +1995,7 @@ class SeasonScreensTests(unittest.TestCase):
         self.assertIsNot(art.home("summer"), art.background("meadow"))   # the Sunny Meadow keeps its own look
 
     def test_the_season_follows_config(self):
+        """The name, title and player screens show the season that is set."""
         for season in SEASONS:
             with mock.patch.object(config, "SEASON", season):
                 bot = Robot(players=Players(os.path.join(self.home, season)))
@@ -1609,6 +2011,7 @@ class SeasonScreensTests(unittest.TestCase):
             self.assertIn(bot.scene.season, SEASONS)
 
     def test_the_badge_crowds_nothing(self):
+        """The season's badge does not touch anything else on the screen."""
         players = Players(os.path.join(self.home, "players"))
         player = players.add("Bartholomews")                 # a long name
         SaveFile(player.save_path).store(dict(level="hard", kinds=["+"], land=4, solved=0, first_try=0,
@@ -1642,6 +2045,7 @@ class SeasonScreensTests(unittest.TestCase):
 @unittest.skipIf(pygame is None, "pygame is not installed")
 class PlayersTests(unittest.TestCase):
     def setUp(self):
+        """Make an empty list of players in a folder that is thrown away."""
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.home = folder.name
@@ -1649,14 +2053,27 @@ class PlayersTests(unittest.TestCase):
         self.cheap = min(PRICES, key=PRICES.get)
 
     def robot(self):
+        """Open the game with this list of players.
+
+        Returns:
+            The robot that is playing.
+        """
         return Robot(players=self.players)
 
     def clothes(self, name):
-        """What is written down for one player: their stars and their wardrobe."""
+        """Read what is written down for one player.
+
+        Args:
+            name: The player's name.
+
+        Returns:
+            The wardrobe with their stars and clothes.
+        """
         player = next(p for p in self.players.all() if p.name == name)
         return Wardrobe(beside(player.save_path))
 
     def test_the_first_player_gives_their_name(self):
+        """The first player spells a name, and gets a folder for it."""
         bot = self.robot()
         name = bot.scene
         self.assertIsInstance(name, scenes.NameScene)    # nobody plays yet, so there is nobody to pick
@@ -1682,6 +2099,7 @@ class PlayersTests(unittest.TestCase):
         self.assertEqual(os.listdir(self.home), ["players"])
 
     def test_each_player_has_their_own_game_stars_and_clothes(self):
+        """Players take turns, and each finds everything as they left it."""
         bot = self.robot()
         bot.join("Emma")
         bot.app.wardrobe.earn(PRICES[self.cheap])
@@ -1741,6 +2159,7 @@ class PlayersTests(unittest.TestCase):
         self.assertEqual(bot.app.wardrobe.stars, 1)
 
     def test_typing_a_name_on_the_keyboard(self):
+        """A name can be typed, and only a good one is let through."""
         self.players.add("Sam")
         bot = self.robot()
         bot.press(bot.scene.new_card)
@@ -1748,6 +2167,11 @@ class PlayersTests(unittest.TestCase):
         name = bot.scene
 
         def type(text):
+            """Type some letters on the keyboard.
+
+            Args:
+                text: What to type.
+            """
             for char in text:
                 bot.app.key(pygame.key.key_code(char) if char.isalnum() else pygame.K_SPACE, char)
 
@@ -1777,6 +2201,7 @@ class PlayersTests(unittest.TestCase):
         self.assertTrue(bot.app.sounds.muted)
 
     def test_changing_your_mind_about_joining(self):
+        """Going back from the name screen adds nobody."""
         self.players.add("Sam")
         bot = self.robot()
         bot.press(bot.scene.new_card)
@@ -1793,12 +2218,14 @@ class PlayersTests(unittest.TestCase):
         self.assertFalse(bot.app.running)
 
     def test_esc_leaves_when_nobody_plays_yet(self):
+        """Esc leaves the game when there are no players yet."""
         bot = self.robot()
         bot.run(0.5)
         bot.app.key(pygame.K_ESCAPE)
         self.assertFalse(bot.app.running)
 
     def test_removing_a_player_takes_a_grown_up(self):
+        """Removing a player takes the Delete key and a second yes."""
         for name in ("Emma", "Sam", "Joe"):
             Wardrobe(beside(self.players.add(name).save_path)).earn(5)
         bot = self.robot()
@@ -1837,6 +2264,7 @@ class PlayersTests(unittest.TestCase):
         self.assertEqual(bot.app.wardrobe.stars, 5)
 
     def test_when_the_last_player_is_removed_somebody_new_can_join(self):
+        """With the last player gone, somebody new can still join."""
         self.players.add("Emma")
         bot = self.robot()
         bot.run(1)
@@ -1850,6 +2278,7 @@ class PlayersTests(unittest.TestCase):
         self.assertEqual([p.name for p in self.players.all()], ["Joe"])
 
     def test_the_game_from_before_there_were_players_is_not_lost(self):
+        """A game from before there were players waits for a name."""
         old = os.path.join(self.home, "saved_game.json")
         SaveFile(old).store(dict(level="hard", kinds=("+", "-", "<>"), land=1, solved=2, first_try=5,
                                  here=[], asked=[], dangers={}, fixed=0))
@@ -1875,6 +2304,7 @@ class PlayersTests(unittest.TestCase):
         self.assertEqual((bot.app.wardrobe.stars, bot.scene.resume_btn), (0, None))
 
     def test_there_is_room_for_only_so_many(self):
+        """A full list of players fits the screen, and has no "new" card."""
         for i in range(MOST - 1):
             self.players.add(f"Kid{i}")
         bot = self.robot()
@@ -1891,6 +2321,7 @@ class PlayersTests(unittest.TestCase):
         self.assertEqual(len(bot.scene.cards), MOST)
 
     def test_a_folder_that_cannot_be_written_is_not_a_disaster(self):
+        """The game can be played even if nothing can be written down."""
         blocker = os.path.join(self.home, "blocker")
         open(blocker, "w").close()
         bot = Robot(players=Players(os.path.join(blocker, "players")))

@@ -29,28 +29,71 @@ MIX_SEEDS = 60
 
 
 def too_easy(a, op, b):
-    """3 - 3, 5 × 1, 1 × 5, 6 ÷ 1 and 6 ÷ 6: worth meeting, but only now and then."""
+    """Tell whether a puzzle is almost too easy.
+
+    These are the likes of 3 - 3, 5 × 1, 1 × 5, 6 ÷ 1 and 6 ÷ 6: worth meeting,
+    but only now and then.
+
+    Args:
+        a: The first number in the puzzle.
+        op: The kind of puzzle: "+", "-", "*", "/" or "<>".
+        b: The second number in the puzzle.
+
+    Returns:
+        True if it is almost too easy.
+    """
     return (op == "-" and a == b) or (op == "*" and 1 in (a, b)) or (op == "/" and b in (1, a))
 
 
 @lru_cache(maxsize=None)
 def how_many_easy(cap, op):
-    """Of all the puzzles of one kind up to `cap`: (how many are almost too easy, how many there are)."""
+    """Count the almost too easy puzzles of one kind.
+
+    Args:
+        cap: The biggest number the puzzles may use.
+        op: The kind of puzzle: "+", "-", "*", "/" or "<>".
+
+    Returns:
+        Two numbers: how many are almost too easy, and how many puzzles there
+        are in all.
+    """
     sums = possible_sums(cap, op)
     return sum(too_easy(*s) for s in sums), len(sums)
 
 
 def play(caps, choices, seed, ops=LAND_KINDS, games=None, plus_minus_game=None):
-    """One whole play-through: the list of questions asked in each land."""
+    """Play one whole game through, and gather its puzzles.
+
+    Args:
+        caps: The biggest number in each land.
+        choices: How many answer buttons there are.
+        seed: The starting point for chance: the same one gives the same game.
+        ops: The kinds of puzzle each land asks.
+        games: The game each land plays. Left out, every land plays "pick".
+        plus_minus_game: The game for adding and taking away. Left out, they are
+            played with the land's own.
+
+    Returns:
+        For each land, a list of the puzzles it asked.
+    """
     maker = QuestionMaker(caps, ops, choices, random.Random(seed), games, plus_minus_game)
     return [[maker.make(land) for _ in range(QUESTIONS_PER_LAND)] for land in range(len(LANDS))]
 
 
 @lru_cache(maxsize=None)
 def journeys(seeds=200, ops=LAND_KINDS, games=PICK):
-    """Every question of many whole play-throughs at each level, as
-    (level, land, [questions]). Worked out once and shared by all the tests.
-    ops[land] is what each land asks and games[land] the game it plays."""
+    """Play many whole games at each level, and gather their puzzles.
+
+    They are worked out once and shared by all the tests.
+
+    Args:
+        seeds: How many games to play at each level.
+        ops: The kinds of puzzle each land asks.
+        games: The game each land plays.
+
+    Returns:
+        A list with (level, land, puzzles) for every land of every game.
+    """
     return [(level, land, questions)
             for level, cfg in DIFFICULTIES.items()
             for seed in range(seeds)
@@ -58,8 +101,12 @@ def journeys(seeds=200, ops=LAND_KINDS, games=PICK):
 
 
 def every_journey():
-    """The journeys above, and those of all the MIXES, as (level, land, what
-    the land asks, the game it plays, [questions])."""
+    """Go through the puzzles of all the games, and of all the MIXES.
+
+    Yields:
+        For every land of every game: (level, land, the kinds of puzzle it asks,
+        the game it plays, puzzles).
+    """
     for level, land, questions in journeys():
         yield level, land, LAND_KINDS[land], PICK[land], questions
     for ops, games in MIXES:
@@ -69,6 +116,7 @@ def every_journey():
 
 class QuestionTests(unittest.TestCase):
     def test_answer(self):
+        """Every kind of puzzle knows its own answer."""
         self.assertEqual(Question(3, 2, "+", (4, 5, 6)).answer, 5)
         self.assertEqual(Question(7, 3, "-", (3, 4, 5)).answer, 4)
         self.assertEqual(Question(3, 4, "*", (11, 12, 13)).answer, 12)
@@ -78,6 +126,7 @@ class QuestionTests(unittest.TestCase):
                          [">", "<", "="])                # the sign that goes between the two numbers
 
     def test_every_land_is_configured(self):
+        """The settings in config.py have something for every land."""
         self.assertEqual(len(LAND_GAMES), len(LANDS))
         self.assertTrue(set(LAND_GAMES) <= set(GAMES))
         self.assertEqual(tidy_kinds(DEFAULT_KINDS), tuple(DEFAULT_KINDS))   # all known, each once, in order
@@ -85,6 +134,7 @@ class QuestionTests(unittest.TestCase):
             self.assertEqual(len(cfg["caps"]), len(LANDS))
 
     def test_kinds_are_tidied(self):
+        """Kinds of puzzle are put in order, and anything unknown is dropped."""
         self.assertEqual(tidy_kinds(["/", "+", "<>", "+"]), ("+", "<>", "/"))   # in order, each once
         self.assertEqual(tidy_kinds(("*", "x", "plus")), ("*",))                # unknown ones are dropped
         self.assertEqual(tidy_kinds({"-", "*"}), ("-", "*"))
@@ -93,6 +143,7 @@ class QuestionTests(unittest.TestCase):
             self.assertEqual(tidy_kinds(junk), (), junk)
 
     def test_what_each_land_asks(self):
+        """The kinds that are ticked are dealt out to the lands as planned."""
         lands = ("count", "pick", "hop", "compare", "stars")
         self.assertEqual(plan(("+", "-", "<>"), lands), [("+",), ("-",), ("+",), ("<>",), ("+", "-")])
         self.assertEqual(plan(("+", "-"), lands), [("+",), ("-",), ("+",), ("-",), ("+", "-")])
@@ -111,6 +162,7 @@ class QuestionTests(unittest.TestCase):
                 plan(nothing, lands)
 
     def test_every_land_asks_something_and_everything_ticked_is_asked(self):
+        """No land is left empty, and no ticked kind is left out."""
         for n in range(1, len(KINDS) + 1):
             for kinds in itertools.combinations(KINDS, n):
                 for games in (LAND_GAMES, PICK, ("compare",) * len(LANDS)):
@@ -127,6 +179,7 @@ class QuestionTests(unittest.TestCase):
                             self.assertTrue(ask == (COMPARE,) or COMPARE not in ask, where)
 
     def test_numbers_stay_in_range(self):
+        """No number is too big, negative or left with a remainder."""
         for level, land, kinds, _, questions in every_journey():
             cap = DIFFICULTIES[level]["caps"][land]
             for q in questions:
@@ -139,6 +192,7 @@ class QuestionTests(unittest.TestCase):
                     self.assertEqual(q.a % q.b, 0, where)           # nothing left over
 
     def test_answer_buttons(self):
+        """The right answer is always on a button, and no button is doubled."""
         for level, land, _, _, questions in every_journey():
             want = DIFFICULTIES[level]["choices"]
             for q in questions:
@@ -160,6 +214,7 @@ class QuestionTests(unittest.TestCase):
                     self.assertGreaterEqual(min(q.choices), 0, where)
 
     def test_comparing_is_always_played_as_compare_and_a_sum_never_is(self):
+        """Comparing has a game of its own, which no sum is ever played as."""
         for level, land, _, game, questions in every_journey():
             for q in questions:
                 want = "compare" if q.op == COMPARE else "pick" if game == "compare" else game
@@ -170,6 +225,7 @@ class QuestionTests(unittest.TestCase):
                     self.assertEqual(q.game, "compare" if q.op == COMPARE else "pick" if game == "compare" else game)
 
     def test_adding_and_taking_away_play_the_levels_game_in_every_land(self):
+        """The level sets how adding and taking away are answered."""
         # Adding and taking away are answered the same way in every land, as
         # the level says, even in the land that plays "compare". Times and
         # sharing play the land's own game ("pick" in the "compare" land), and
@@ -207,6 +263,7 @@ class QuestionTests(unittest.TestCase):
                         self.assertEqual(q.game, "pick" if how == "compare" else how, q)
 
     def test_no_repeats_within_a_land(self):
+        """A land asks the same puzzle twice only when it has run out."""
         # A sum may only come round again once every possible one has been used.
         for level, land, kinds, _, questions in every_journey():
             cap = DIFFICULTIES[level]["caps"][land]
@@ -216,6 +273,7 @@ class QuestionTests(unittest.TestCase):
                 self.assertEqual(len(set(sums)), most, f"{level} land {land}: {sums}")
 
     def test_possible_sums(self):
+        """The lists of adding and taking-away puzzles are as they should be."""
         self.assertEqual(sorted(possible_sums(4, "+")),
                          [(1, "+", 1), (1, "+", 2), (1, "+", 3), (2, "+", 1), (2, "+", 2), (3, "+", 1)])
         self.assertEqual(sorted(possible_sums(3, "-")),
@@ -226,6 +284,7 @@ class QuestionTests(unittest.TestCase):
                 self.assertTrue(0 <= (a + b if op == "+" else a - b) <= cap)
 
     def test_possible_times_sharing_and_comparing(self):
+        """The lists of the other kinds of puzzle are as they should be."""
         self.assertEqual(sorted(possible_sums(6, "*")),
                          [(1, "*", 3), (1, "*", 4), (1, "*", 5), (1, "*", 6), (2, "*", 2), (2, "*", 3),
                           (3, "*", 1), (3, "*", 2), (4, "*", 1), (5, "*", 1), (6, "*", 1)])
@@ -258,6 +317,7 @@ class QuestionTests(unittest.TestCase):
             possible_sums(10, "+-")
 
     def test_zero_answers_are_occasional(self):
+        """An answer of 0 comes up now and then, but never twice in a land."""
         for level in DIFFICULTIES:                      # never common...
             answers = [q.answer for lv, _, qs in journeys() if lv == level for q in qs]
             self.assertLess(answers.count(0) / len(answers), 0.08, level)
@@ -270,12 +330,14 @@ class QuestionTests(unittest.TestCase):
         self.assertGreater(small.count(0) / len(small), 0.005)
 
     def test_right_answer_is_not_always_in_the_same_place(self):
+        """The right answer moves about among the buttons."""
         spots = set()
         for _, _, questions in journeys(seeds=20):
             spots.update(q.choices.index(q.answer) for q in questions)
         self.assertGreaterEqual(len(spots), 3)
 
     def test_almost_too_easy_sums_are_occasional(self):
+        """Puzzles that are almost too easy are met only now and then."""
         # 3 - 3, 5 × 1 and 6 ÷ 6 come now and then, and one in a land is plenty: a
         # second only comes when a kind of sum has run out of others (as times
         # does in the smallest lands, where 2 × 2, 2 × 3 and 3 × 2 are all there is).
@@ -298,6 +360,8 @@ class QuestionTests(unittest.TestCase):
             self.assertLessEqual(easy[op], n / 2, f"{op}: {easy[op]} of a likely {n:.0f}")
 
     def test_the_same_now_and_then_but_never_twice_in_a_land(self):
+        """Equal numbers to compare come now and then, once in a land at most.
+        """
         same = asked = 0
         bigger = Counter()
         for level, land, _, _, questions in every_journey():
@@ -315,6 +379,7 @@ class QuestionTests(unittest.TestCase):
         self.assertAlmostEqual(bigger[">"] / bigger["<"], 1, delta=0.1)   # the bigger one is on either side
 
     def test_mixed_lands_are_a_fair_mix(self):
+        """A land with several kinds of puzzle asks each about as often."""
         # Every single game, not just on average: no kind is asked more than
         # once more than any other.
         for level, land, kinds, _, questions in every_journey():

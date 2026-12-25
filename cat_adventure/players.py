@@ -24,8 +24,17 @@ LONGEST_NAME = 12    # letters
 
 
 def tidy(name):
-    """A name made neat: no spaces round the outside, no doubled spaces, and
-    not too long. Anything that is not writing comes back as ""."""
+    """Make a name neat.
+
+    Spaces round the outside, doubled spaces and characters that cannot be shown
+    all go, and so does anything past LONGEST_NAME letters.
+
+    Args:
+        name: The name to tidy. It can be anything at all.
+
+    Returns:
+        The neat name. Anything that is not writing comes back as "".
+    """
     if not isinstance(name, str):
         return ""
     name = "".join(c for c in name if c.isprintable())
@@ -36,13 +45,22 @@ class Player:
     """Someone who plays. With no folder, nothing of theirs is kept."""
 
     def __init__(self, name, folder=None):
+        """Set up somebody who plays.
+
+        Args:
+            name: What they are called, or "" if that is not known (yet).
+            folder: Where their things are kept. With None, nothing of theirs is
+                kept.
+        """
         self.name = name       # "" if it is not known (yet)
         self.folder = folder
 
     @property
     def save_path(self):
-        """Where this player's saved game is kept; the wardrobe, the treehouse
-        and the rest are beside it."""
+        """Where this player's saved game is kept, or None if it is not kept.
+
+        The wardrobe, the treehouse and the rest are beside it.
+        """
         return os.path.join(self.folder, SAVE_FILE) if self.folder else None
 
 
@@ -51,10 +69,21 @@ class Players:
     be added."""
 
     def __init__(self, folder=None):
+        """Remember where the players' folders are.
+
+        Args:
+            folder: The folder that holds them all. With None, there is nobody
+                and nobody can be added.
+        """
         self.folder = folder
 
     def _numbers(self):
-        """The numbers of the players' folders, lowest (the first to join) first."""
+        """List the numbers of the players' folders.
+
+        Returns:
+            The numbers, lowest (the first to join) first. Anything else in the
+            folder is left out.
+        """
         try:
             names = os.listdir(self.folder) if self.folder else []
         except OSError:
@@ -64,6 +93,15 @@ class Players:
                       and os.path.isdir(os.path.join(self.folder, n)))
 
     def _player(self, number):
+        """Read back one player.
+
+        Args:
+            number: The number of the player's folder.
+
+        Returns:
+            The Player. If the name is missing or damaged it is "", but the
+            stars and clothes are still theirs.
+        """
         folder = os.path.join(self.folder, str(number))
         data = read_json(os.path.join(folder, NAME_FILE))
         try:
@@ -73,21 +111,47 @@ class Players:
         return Player(name, folder)
 
     def all(self):
-        """Everybody, in the order they joined."""
+        """List everybody who plays.
+
+        Returns:
+            The players, in the order they joined, as many as fit on the "Who is
+            playing?" screen.
+        """
         return [self._player(n) for n in self._numbers()[:MOST]]
 
     def full(self):
+        """Check whether there is no room for anybody else.
+
+        Returns:
+            True if there are as many players as there can be, otherwise False.
+        """
         return len(self._numbers()) >= MOST
 
     def taken(self, name, but=None):
-        """Is somebody (other than `but`) called this already? Big and small
-        letters count as the same."""
+        """Check whether somebody is called this already.
+
+        Big and small letters count as the same.
+
+        Args:
+            name: The name to look for.
+            but: A Player whose own name does not count, or None.
+
+        Returns:
+            True if somebody else has that name, otherwise False.
+        """
         name = tidy(name).casefold()
         return any(p.name.casefold() == name and not (but and p.folder == but.folder) for p in self.all())
 
     def add(self, name):
-        """A new player. Returns None if that was not possible: no name, a
-        name that is taken, no room, or a folder that cannot be written."""
+        """Let a new player join in.
+
+        Args:
+            name: The name, as it was typed.
+
+        Returns:
+            The new Player, or None if that was not possible: no name, a name
+            that is taken, no room, or a folder that cannot be written.
+        """
         name, numbers = tidy(name), self._numbers()
         if not self.folder or not name or len(numbers) >= MOST or self.taken(name):
             return None
@@ -102,7 +166,15 @@ class Players:
         return player
 
     def rename(self, player, name):
-        """Give a player a (new) name. Returns False if that was not possible."""
+        """Give a player a (new) name.
+
+        Args:
+            player: The Player.
+            name: The name, as it was typed.
+
+        Returns:
+            True if it was written down, or False if that was not possible.
+        """
         name = tidy(name)
         if not player.folder or not name or self.taken(name, but=player):
             return False
@@ -112,7 +184,16 @@ class Players:
         return True
 
     def remove(self, player):
-        """Forget a player for good: saved game, stars, clothes, treehouse and all."""
+        """Forget a player for good: saved game, stars, clothes, treehouse, all.
+
+        Only a numbered folder inside the players' folder is ever deleted.
+
+        Args:
+            player: The Player.
+
+        Returns:
+            True if their folder is gone, otherwise False.
+        """
         if not (self.folder and player.folder and os.path.dirname(player.folder) == self.folder
                 and os.path.basename(player.folder).isdigit()):
             return False
@@ -120,10 +201,19 @@ class Players:
         return not os.path.exists(player.folder)
 
     def adopt(self, save_path):
-        """Before there were players there was one game, kept at `save_path`
-        with its wardrobe beside it. If it is still there and nobody has
-        joined yet, it becomes the first player's. That player has no name
-        until somebody says whose game it is. Returns the player, or None."""
+        """Hand a game from before there were players to the first player.
+
+        Before there were players there was one game, with its wardrobe beside
+        it. If it is still there and nobody has joined yet, it becomes the first
+        player's. That player has no name until somebody says whose game it is.
+
+        Args:
+            save_path: Where that one game was kept.
+
+        Returns:
+            The new Player, or None if there was nothing to hand over or it
+            could not be moved.
+        """
         if not self.folder or not save_path or self._numbers():
             return None
         player = Player("", os.path.join(self.folder, "1"))

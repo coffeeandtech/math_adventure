@@ -28,14 +28,32 @@ _ALSO_CALLED = {"fall": "autumn"}
 
 
 def season_on(day, south=False):
-    """The season a date falls in: north of the equator, or `south` of it."""
+    """Work out the season a date falls in.
+
+    Args:
+        day: The date to look up (a datetime.date).
+        south: True for south of the equator, where the seasons are the other
+            way round.
+
+    Returns:
+        One of SEASONS: "spring", "summer", "autumn" or "winter".
+    """
     season = _NORTH[day.month]
     return _OPPOSITE[season] if south else season
 
 
 def pinned(setting):
-    """The season `setting` names (as SEASON in config.py might), or None if
-    it names none: then the calendar decides."""
+    """Read the season a grown-up has chosen in config.py, if there is one.
+
+    Big letters and stray spaces do not matter, and "fall" counts as autumn.
+
+    Args:
+        setting: What SEASON in config.py is set to. It can be anything at all.
+
+    Returns:
+        The season it names, or None if it names none: then the calendar
+        decides.
+    """
     if not isinstance(setting, str):
         return None
     word = setting.strip().lower()
@@ -44,13 +62,28 @@ def pinned(setting):
 
 
 def season_now(today=None):
-    """The season to show just now. That is the one SEASON in config.py keeps
-    to, if it names one; otherwise the season of `today` (the computer's
-    date, if not given), north or south of the equator as SOUTH_OF_EQUATOR
-    says."""
+    """Find the season to show just now.
+
+    That is the one SEASON in config.py keeps to, if it names one. Otherwise it
+    goes by the date, north or south of the equator as SOUTH_OF_EQUATOR says.
+
+    Args:
+        today: The date to go by. Left out, it is the computer's date.
+
+    Returns:
+        One of SEASONS: "spring", "summer", "autumn" or "winter".
+    """
     return pinned(config.SEASON) or season_on(today or datetime.date.today(), bool(config.SOUTH_OF_EQUATOR))
 
 
 def season_name(season):
-    """What a season is called on the screen (see SEASON_NAMES in config.py)."""
+    """Look up what a season is called on the screen.
+
+    Args:
+        season: One of SEASONS.
+
+    Returns:
+        The name from SEASON_NAMES in config.py, or the season's own name with a
+        capital letter if there is none there.
+    """
     return config.SEASON_NAMES.get(season) or season.capitalize()

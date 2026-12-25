@@ -19,7 +19,14 @@ from cat_adventure.wardrobe import Wardrobe
 
 
 def purse(stars):
-    """A wardrobe with some stars in it to spend."""
+    """Make a wardrobe with some stars in it to spend.
+
+    Args:
+        stars: How many stars.
+
+    Returns:
+        The wardrobe, which is not saved anywhere.
+    """
     w = Wardrobe()
     w.earn(stars)
     return w
@@ -27,6 +34,7 @@ def purse(stars):
 
 class TreehouseTests(unittest.TestCase):
     def test_everything_has_a_price_and_a_spot(self):
+        """Everything for sale has a price, a name and a spot to go in."""
         self.assertEqual(set(TREEHOUSE_PRICES), set(THINGS))
         for key, price in TREEHOUSE_PRICES.items():
             self.assertTrue(type(price) is int and price >= 0, key)
@@ -40,9 +48,11 @@ class TreehouseTests(unittest.TestCase):
             self.assertEqual(prices, sorted(prices), spot)               # cheapest first
 
     def test_something_cheap_to_start_with(self):
+        """There is something to buy after a few puzzles."""
         self.assertLessEqual(min(TREEHOUSE_PRICES.values()), 3)
 
     def test_one_purse_of_stars_for_clothes_and_the_treehouse(self):
+        """Clothes and treehouse things are paid for with the same stars."""
         w = purse(10)
         house = Treehouse(purse=w)
         self.assertTrue(w.buy("bow"))                    # stars spent on a bow...
@@ -55,6 +65,7 @@ class TreehouseTests(unittest.TestCase):
         self.assertEqual(house.owned, {"basket"})
 
     def test_too_dear_or_bought_already_takes_nothing(self):
+        """No stars go if a thing is too dear or has been bought already."""
         w = purse(5)
         house = Treehouse(purse=w)
         self.assertFalse(house.buy("slide"))             # too dear: nothing is taken
@@ -68,6 +79,7 @@ class TreehouseTests(unittest.TestCase):
         self.assertEqual(w.stars, 5 - TREEHOUSE_PRICES["cushion"])
 
     def test_buying_puts_it_in_its_spot(self):
+        """A thing that is bought goes straight into its spot."""
         house = Treehouse(purse=purse(100))
         self.assertEqual(house.things(), ())
         house.buy("paw_rug")
@@ -78,6 +90,7 @@ class TreehouseTests(unittest.TestCase):
         self.assertEqual(house.placed, {"walls": "starry", "rug": "paw_rug", "outside": "slide"})
 
     def test_one_thing_in_each_spot(self):
+        """Something new takes the old one's place, which can come back free."""
         house = Treehouse(purse=purse(100))
         self.assertFalse(house.put_in("hammock"))        # it has to be bought first
         self.assertEqual(house.placed, {})
@@ -93,6 +106,7 @@ class TreehouseTests(unittest.TestCase):
         self.assertEqual((house.things(), house.owned), ((), {"hammock", "cushion"}))
 
     def test_trying_something_changes_nothing(self):
+        """Trying something shows it, but does not buy it or put it in."""
         house = Treehouse(purse=purse(TREEHOUSE_PRICES["lantern"]))
         house.buy("lantern")
         house.buy("round_rug")                           # (too dear)
@@ -102,6 +116,7 @@ class TreehouseTests(unittest.TestCase):
         self.assertEqual((house.purse.stars, house.owned), (0, {"lantern"}))
 
     def test_tempting(self):
+        """It is tempting only if there is something new to afford."""
         w = Wardrobe()
         house = Treehouse(purse=w)
         self.assertFalse(house.tempting())               # no stars
@@ -116,6 +131,7 @@ class TreehouseTests(unittest.TestCase):
 
 class TreehouseFileTests(unittest.TestCase):
     def setUp(self):
+        """Pick a place for the file, in a folder that is thrown away."""
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.folder = folder.name
@@ -123,14 +139,21 @@ class TreehouseFileTests(unittest.TestCase):
         self.save_path = os.path.join(self.folder, "saved_game.json")
 
     def write(self, text):
+        """Write the treehouse's file by hand, whatever is in it.
+
+        Args:
+            text: What to put in the file.
+        """
         with open(self.path, "w", encoding="utf-8") as f:
             f.write(text)
 
     def test_it_is_kept_next_to_the_saved_game(self):
+        """The treehouse is kept in the same folder as the saved game."""
         self.assertEqual(beside(self.save_path), self.path)
         self.assertIsNone(beside(None))
 
     def test_what_goes_in_comes_out(self):
+        """A treehouse that is written down is read back the same."""
         w = wardrobe.kept_with(self.save_path)
         w.earn(30)
         house = kept_with(self.save_path, w)
@@ -149,6 +172,7 @@ class TreehouseFileTests(unittest.TestCase):
         self.assertEqual(kept_with(self.save_path, w2).things(), ("hearts", "cushion", "telescope"))
 
     def test_no_path_means_no_saving(self):
+        """With nowhere to keep it, the treehouse lasts for one sitting."""
         nowhere = Treehouse(purse=purse(5))
         self.assertFalse(nowhere.save())
         self.assertTrue(nowhere.buy("cushion"))          # everything still works, for this sitting
@@ -156,12 +180,14 @@ class TreehouseFileTests(unittest.TestCase):
         self.assertEqual(os.listdir(self.folder), [])
 
     def test_a_folder_that_cannot_be_written_is_not_a_disaster(self):
+        """A treehouse that cannot be written down still works."""
         lost = Treehouse(os.path.join(self.folder, "no", "such", "folder", FILE_NAME), purse(5))
         self.assertTrue(lost.buy("cushion"))             # no crash: the game just carries on
         self.assertFalse(lost.save())
         self.assertEqual(lost.things(), ("cushion",))
 
     def test_a_damaged_file_is_ignored(self):
+        """A file with anything wrong in it gives an empty treehouse."""
         good = dict(version=VERSION, owned=["dots", "basket"], placed=["dots", "basket"])
         self.write(json.dumps(good))
         house = Treehouse(self.path)                     # the starting point is a file that works
@@ -181,6 +207,7 @@ class TreehouseFileTests(unittest.TestCase):
             self.assertEqual(Treehouse(self.path).owned, set(), f"without {missing}")
 
     def test_things_no_longer_for_sale_are_dropped(self):
+        """Things the game does not know, or were never bought, are left out."""
         self.write(json.dumps(dict(version=VERSION, owned=["dots", "trampoline", 7, ["basket"], "slide"],
                                    placed=["trampoline", "dots", None, "hammock", "slide"])))
         house = Treehouse(self.path)
@@ -188,6 +215,7 @@ class TreehouseFileTests(unittest.TestCase):
         self.assertEqual(house.things(), ("dots", "slide"))   # nothing goes in a spot that was never bought
 
     def test_two_things_in_one_spot_come_back_as_one(self):
+        """A file with two things in one spot gives just one of them."""
         self.write(json.dumps(dict(version=VERSION, owned=["swing", "slide"], placed=["swing", "slide"])))
         self.assertEqual(len(Treehouse(self.path).things()), 1)
 

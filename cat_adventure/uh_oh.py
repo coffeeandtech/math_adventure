@@ -21,7 +21,16 @@ DELAY = 0.3        # how long after a right answer its step begins (the star bur
 
 
 def put(dst, img, center, alpha=255, scale=1.0, angle=0.0):
-    """Draw a picture with its middle at `center`, faded, grown or turned."""
+    """Draw a picture with its middle at a spot: faded, grown or turned.
+
+    Args:
+        dst: The picture to draw on: the game's board.
+        img: The picture.
+        center: Where its middle goes, as (x, y).
+        alpha: How solid it is, from 0 (cannot be seen) to 255 (solid).
+        scale: How many times bigger to draw it.
+        angle: How far to turn it, in degrees (more than 0 is anticlockwise).
+    """
     if alpha <= 2 or scale <= 0.02:
         return
     if scale != 1.0 or angle:
@@ -34,18 +43,44 @@ def put(dst, img, center, alpha=255, scale=1.0, angle=0.0):
 
 
 def stand(dst, img, foot, alpha=255, scale=1.0):
-    """Draw a picture standing with the middle of its bottom edge at `foot`."""
+    """Draw a picture standing on a spot.
+
+    Args:
+        dst: The picture to draw on: the game's board.
+        img: The picture.
+        foot: Where the middle of its bottom edge goes, as (x, y).
+        alpha: How solid it is, from 0 (cannot be seen) to 255 (solid).
+        scale: How many times bigger to draw it.
+    """
     w, h = img.get_size()
     put(dst, img, (foot[0], foot[1] - h * scale / 2), alpha, scale)
 
 
 def ease_in(t):
+    """Make a movement start gently and end fast.
+
+    Args:
+        t: How much of the time has gone, from 0 to 1.
+
+    Returns:
+        How much of the movement is done, from 0 to 1.
+    """
     t = clamp(t)
     return t * t
 
 
 def hop(a, b, u, height):
-    """Where something is, a share `u` of the way through a hop from a to b."""
+    """Work out where something is, part of the way through a hop.
+
+    Args:
+        a: Where the hop starts, as (x, y).
+        b: Where it ends, as (x, y).
+        u: How much of the hop is done, from 0 to 1.
+        height: How high it goes in the middle.
+
+    Returns:
+        The spot, as (x, y).
+    """
     u = clamp(u)
     return lerp(a[0], b[0], u), lerp(a[1], b[1], u) - height * math.sin(math.pi * u)
 
@@ -64,6 +99,17 @@ class UhOh:
     hidden_stone = None   # a stepping stone the land should leave out, because this draws it itself
 
     def __init__(self, key, after, sounds=None, steps=0, over=False):
+        """Set the trouble up on the path ahead.
+
+        Unless arrive() is called, it is already there.
+
+        Args:
+            key: The key of the land it is in (see LANDS in config.py).
+            after: How many of the land's puzzles are solved when it comes.
+            sounds: What plays its sounds (a SoundBox), or None for no sounds.
+            steps: How many of its puzzles have been solved already.
+            over: True if it has been put right already.
+        """
         self.key = key
         self.words = dangers.BY_LAND[key]
         self.sounds = sounds
@@ -79,14 +125,16 @@ class UhOh:
 
     # ------------------------------------------- what the land asks of it
     def arrive(self):
+        """Begin to arrive."""
         self.come_t = 0.0
 
     def step(self):
-        """A puzzle that helps to put it right was solved."""
+        """Move one step nearer right: a puzzle that helps was solved."""
         self.steps += 1
         self.step_t = -DELAY
 
     def put_right(self):
+        """Begin the happy ending: the last of its puzzles was solved."""
         self.end_t = 0.0
 
     @property
@@ -101,8 +149,16 @@ class UhOh:
 
     # ---------------------------------------------------- for the pictures
     def done(self, i, slow=1.0):
-        """How far step i (0 for the first) has happened: 0 until its puzzle
-        is solved, then rising to 1 over `slow` of the time a step takes."""
+        """Work out how far one step has happened.
+
+        Args:
+            i: Which step, counting from 0.
+            slow: How much of the time a step takes to spread it over: 1 is all
+                of it.
+
+        Returns:
+            0 until its puzzle is solved, then rising to 1.
+        """
         if i < self.steps - 1:
             return 1.0
         if i == self.steps - 1:
@@ -111,22 +167,44 @@ class UhOh:
 
     @property
     def fixed(self):
-        """How far it has been put right, from 0 to 1, moving smoothly as
-        each step happens."""
+        """How far it has been put right, from 0 to 1.
+
+        It moves smoothly as each step happens.
+        """
         return sum(ease_in_out(self.done(i)) for i in range(self.steps)) / dangers.PUZZLES
 
     def ending(self, start=0.0, length=1.0):
-        """How far one part of the happy ending has got, from 0 to 1: the
-        part that begins `start` seconds in and lasts `length` seconds."""
+        """Work out how far one part of the happy ending has got.
+
+        Args:
+            start: When that part begins, in seconds from the start of the
+                ending.
+            length: How long it lasts, in seconds.
+
+        Returns:
+            How far, from 0 to 1.
+        """
         if self.end_t is None:
             return 0.0
         return clamp((self.end_t - start) / length)
 
     def play(self, name, volume=1.0, delay=0.0):
+        """Play a sound, now or a little later.
+
+        Args:
+            name: Which sound (see sounds.py).
+            volume: How loud, from 0 to 1.
+            delay: How long to wait first, in seconds.
+        """
         self._cues.append([delay, name, volume])
 
     # ------------------------------------------------------- every frame
     def update(self, dt):
+        """Move everything on a little, and play any sound that is due.
+
+        Args:
+            dt: Seconds since the last time.
+        """
         self.t += dt
         self.come_t += dt
         self.step_t += dt
@@ -140,10 +218,25 @@ class UhOh:
                     self.sounds.play(cue[1], cue[2])
 
     def draw(self, dst):
+        """Draw it as it is now. Each land's own Uh-oh! does this its own way.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         pass
 
     def sparkles(self, dst, x, y, spread, u, n=6, size=26):
-        """A ring of twinkles bursting out from (x, y) as `u` goes from 0 to 1."""
+        """Draw a ring of twinkles bursting out from a spot.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+            x: Its middle, across the board.
+            y: Its middle, down the board.
+            spread: How far out they go.
+            u: How far the burst has got, from 0 to 1.
+            n: How many twinkles there are.
+            size: How big each one is.
+        """
         if not 0 < u < 1:
             return
         img = art.icon("sparkle", size)
@@ -167,6 +260,12 @@ class RainCloud(UhOh):
     END = 3.0
 
     def __init__(self, *args, **kwargs):
+        """Set the rain cloud up over the path ahead.
+
+        Args:
+            *args: The same as for every Uh-oh! (see UhOh).
+            **kwargs: The same as for every Uh-oh! (see UhOh).
+        """
         super().__init__(*args, **kwargs)
         self.x = self.ahead[0]
         self.ground = self.ahead[1] + 4
@@ -175,14 +274,21 @@ class RainCloud(UhOh):
         self.drops = [(spread.random(), spread.random()) for _ in range(18)]
 
     def step(self):
+        """Let another sunbeam through, with a twinkle."""
         super().step()
         self.play("star", 0.45, DELAY + 0.1)          # a twinkle as the sunbeam breaks through
 
     def put_right(self):
+        """Puff the cloud away, for the rainbow to come."""
         super().put_right()
         self.play("poof", 0.7)
 
     def draw(self, dst):
+        """Draw the cloud with its rain and sunbeams, or the rainbow after it.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         fixed, gone = self.fixed, self.ending(0, 0.45)
         came = ease_out(self.come_t / 1.4)
         x = lerp(W + 150, self.x, came)
@@ -231,6 +337,11 @@ class RainCloud(UhOh):
             self._draw_rainbow(dst)
 
     def _draw_rainbow(self, dst):
+        """Draw the rainbow growing over the path, a little cloud at each foot.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         grow = ease_in_out(self.ending(0.3, 1.1))
         if grow <= 0:
             return
@@ -262,25 +373,38 @@ class RollingLog(UhOh):
     END = 3.4
 
     def __init__(self, *args, **kwargs):
+        """Set the log up on the path ahead.
+
+        Args:
+            *args: The same as for every Uh-oh! (see UhOh).
+            **kwargs: The same as for every Uh-oh! (see UhOh).
+        """
         super().__init__(*args, **kwargs)
         self.rest = self.ahead[0] - 6
         self.y = self.ahead[1] + 6 - self.R          # the middle of its round end, resting on the path
 
     def arrive(self):
+        """Begin to roll in, with a whoosh."""
         super().arrive()
         self.play("whoosh", 0.6)
 
     def step(self):
+        """Give the log another push."""
         super().step()
         self.play("whoosh", 0.5, DELAY)
 
     def put_right(self):
+        """Bring the squirrel out, and then roll the log away."""
         super().put_right()
         self.play("pop", 0.7, 0.1)
         self.play("whoosh", 0.6, 1.9)
 
     def where(self):
-        """How far along the path it is."""
+        """Work out how far along the path the log is.
+
+        Returns:
+            The middle of its round end, across the board.
+        """
         came = self.come_t / 1.3
         if came < 1:
             return lerp(W + 160, self.rest, ease_out(came))
@@ -291,6 +415,11 @@ class RollingLog(UhOh):
         return x + (W + 260 - x) * ease_in(self.ending(1.9, 1.4))           # away it rolls
 
     def draw(self, dst):
+        """Draw the log, with a puff of dust as it is pushed.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         x, y, r = self.where(), self.y, self.R
         if x > W + 200:
             return
@@ -307,6 +436,13 @@ class RollingLog(UhOh):
             self._draw_squirrel(dst, x, y)
 
     def _draw_squirrel(self, dst, x, y):
+        """Draw the squirrel popping out to wave, and riding the log away.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+            x: The middle of the log's round end, across the board.
+            y: The middle of the log's round end, down the board.
+        """
         out = self.ending(0.1, 0.5)
         if out <= 0:
             return
@@ -335,6 +471,12 @@ class LostStone(UhOh):
     PAD_SPREAD = 124   # how far apart the first and last lily pads are
 
     def __init__(self, *args, **kwargs):
+        """Work out where the stone, the lily pads and the frog will go.
+
+        Args:
+            *args: The same as for every Uh-oh! (see UhOh).
+            **kwargs: The same as for every Uh-oh! (see UhOh).
+        """
         super().__init__(*args, **kwargs)
         hx, hy = self.ahead
         self.away = (min(hx + 92, W - 64), hy + 48)  # where the stone drifts to
@@ -354,17 +496,22 @@ class LostStone(UhOh):
 
     @property
     def hidden_stone(self):
+        """The stepping stone the land leaves out, because this draws it itself.
+        """
         return self.stone
 
     def arrive(self):
+        """Begin to float the stone away, with a bloop."""
         super().arrive()
         self.play("bloop", 0.6)
 
     def step(self):
+        """Bring another lily pad floating in."""
         super().step()
         self.play("bloop", 0.6, DELAY + 0.5)
 
     def put_right(self):
+        """Bring the frog out to say hello, and then the stone back."""
         super().put_right()
         self.play("bloop", 0.5, 0.1)
         self.play("croak", 0.8, self.hop_end + 0.1)
@@ -373,9 +520,18 @@ class LostStone(UhOh):
 
     @property
     def hop_end(self):
+        """When the frog lands on its last lily pad, in seconds.
+
+        That is counted from the start of the happy ending.
+        """
         return 0.3 + 0.4 * len(self.path)
 
     def stone_at(self):
+        """Work out where the stone is just now.
+
+        Returns:
+            The spot, as (x, y).
+        """
         came = ease_in_out(self.come_t / 1.5)
         bob = math.sin(self.t * 2) * 3 * came
         x, y = lerp(self.ahead[0], self.away[0], came), lerp(self.ahead[1], self.away[1], came) + bob
@@ -383,7 +539,14 @@ class LostStone(UhOh):
         return lerp(x, self.ahead[0], back), lerp(y, self.ahead[1], back)
 
     def pad_at(self, i):
-        """Where lily pad i is (or None, while it has not come yet)."""
+        """Work out where a lily pad is just now.
+
+        Args:
+            i: Which lily pad, counting from 0.
+
+        Returns:
+            The spot, as (x, y), or None while it has not come yet.
+        """
         d = self.done(i, 0.9)
         if d <= 0:
             return None
@@ -394,6 +557,13 @@ class LostStone(UhOh):
         return lerp(x, self.moored[i][0], apart), lerp(y, self.moored[i][1], apart)
 
     def draw(self, dst):
+        """Draw the ripples, the stone, the lily pads and the frog.
+
+        Whatever is further back is drawn first.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         sx, sy = self.stone_at()
         hx, hy = self.ahead
         # Ripples spreading where the stone was, while it is away.
@@ -420,6 +590,11 @@ class LostStone(UhOh):
             draw()
 
     def _draw_frog(self, dst):
+        """Draw the frog: up, hop along the lily pads, croak hello, and plop.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         e = self.end_t
         if e < 0.05:
             return
@@ -471,6 +646,12 @@ class Snowball(UhOh):
     BLOCK_W = 34
 
     def __init__(self, *args, **kwargs):
+        """Work out where the snowball, the wall and the snowman will go.
+
+        Args:
+            *args: The same as for every Uh-oh! (see UhOh).
+            **kwargs: The same as for every Uh-oh! (see UhOh).
+        """
         super().__init__(*args, **kwargs)
         ax, ay = self.ahead
         self.ground = ay + 6
@@ -488,21 +669,29 @@ class Snowball(UhOh):
                                 base - self.block_h / 2 - row * (self.block_h + 1)))
 
     def arrive(self):
+        """Begin to roll down, with a whoosh."""
         super().arrive()
         self.play("whoosh", 0.7)
 
     def step(self):
+        """Drop another block of snow onto the wall."""
         super().step()
         self.play("poof", 0.6, DELAY + 0.4)
 
     def put_right(self):
+        """Bump the snowball into the wall, for the snowman to pop up."""
         super().put_right()
         self.play("poof", 0.6, 0.35)
         self.play("poof", 0.9, 0.75)
         self.play("pop", 0.7, 0.8)
 
     def ball_at(self):
-        """Where the middle of the snowball is, and how far round it has turned."""
+        """Work out where the snowball is, and how far it has turned.
+
+        Returns:
+            Three numbers: its middle across the board, its middle down the
+            board, and how far round it has turned, in degrees.
+        """
         u = ease_out(self.come_t / 1.4)
         start = W + self.R + 40
         x = lerp(start, self.rest, u)
@@ -514,6 +703,11 @@ class Snowball(UhOh):
         return x, y, -math.degrees(x / self.R) + wobble
 
     def draw(self, dst):
+        """Draw the wall, and the snowball or the snowman it turns into.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         self._draw_wall(dst)
         x, y, turn = self.ball_at()
         pop = self.ending(0.75, 0.35)
@@ -538,6 +732,11 @@ class Snowball(UhOh):
             self.sparkles(dst, x, y - 30, 110, self.ending(0.8, 0.9), n=8, size=30)
 
     def _draw_wall(self, dst):
+        """Draw the snow blocks, landing one by one and melting at the end.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         melt = ease_in_out(self.ending(2.4, 0.6))
         if melt >= 1:
             return
@@ -565,6 +764,12 @@ class Snowball(UhOh):
             self.sparkles(dst, self.blocks[0][0], self.blocks[0][1] - 10, 60, melt, n=5, size=20)
 
     def _draw_snowman(self, dst, x):
+        """Draw the snowman popping up, hopping aside, and waving.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+            x: Where the snowball was, across the board.
+        """
         grow = self.ending(0.75, 0.45)
         if grow <= 0:
             return
@@ -594,6 +799,12 @@ class HiddenMoon(UhOh):
     END = 3.4
 
     def __init__(self, *args, **kwargs):
+        """Get the dark ready, and choose where each firefly will buzz.
+
+        Args:
+            *args: The same as for every Uh-oh! (see UhOh).
+            **kwargs: The same as for every Uh-oh! (see UhOh).
+        """
         super().__init__(*args, **kwargs)
         self.veil = pygame.Surface((W, H))
         self.veil.fill((8, 10, 40))
@@ -604,20 +815,32 @@ class HiddenMoon(UhOh):
                       for i, (x, y) in ((i, spots[i % len(spots)]) for i in range(dangers.PUZZLES))]
 
     def step(self):
+        """Light up another firefly, with a twinkle."""
         super().step()
         self.play("star", 0.5, DELAY)
 
     def put_right(self):
+        """Send the cloud drifting off the moon."""
         super().put_right()
         self.play("whoosh", 0.4)
         self.play("star", 0.5, 1.3)
 
     def cloud_x(self):
+        """Work out where the cloud is just now.
+
+        Returns:
+            Its middle, across the board.
+        """
         came = ease_in_out(self.come_t / 1.6)
         x = lerp(W + 170, self.MOON[0], came) + 6 * math.sin(self.t * 0.6)
         return lerp(x, W + 220, ease_in_out(self.ending(0, 1.8)))
 
     def draw(self, dst):
+        """Draw the cloud, the dark, and the fireflies dancing.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         x = self.cloud_x()
         if x < W + 160:
             put(dst, art.night_cloud(self.WIDE), (x, self.CLOUD_Y))
@@ -654,5 +877,16 @@ KINDS = {"meadow": RainCloud, "woods": RollingLog, "river": LostStone, "mountain
 
 
 def make(key, after, sounds=None, steps=0, over=False):
-    """The Uh-oh! of the land with this key (see dangers.py). See UhOh for the rest."""
+    """Make the Uh-oh! that belongs to a land.
+
+    Args:
+        key: The key of the land (see LANDS in config.py, and dangers.py).
+        after: How many of the land's puzzles are solved when it comes.
+        sounds: What plays its sounds (a SoundBox), or None for no sounds.
+        steps: How many of its puzzles have been solved already.
+        over: True if it has been put right already.
+
+    Returns:
+        The Uh-oh! (see UhOh).
+    """
     return KINDS[key](key, after, sounds, steps, over)

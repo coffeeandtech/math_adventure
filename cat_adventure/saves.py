@@ -20,12 +20,30 @@ DEFAULT_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__fi
 
 
 def whole(n, low, high):
-    """Is n a whole number from low to high? (True and False do not count.)"""
+    """Check that something is a whole number in a range.
+
+    True and False do not count as numbers here.
+
+    Args:
+        n: The thing to check. It can be anything at all.
+        low: The smallest number allowed.
+        high: The biggest number allowed.
+
+    Returns:
+        True if it is a whole number from `low` to `high`, otherwise False.
+    """
     return type(n) is int and low <= n <= high
 
 
 def read_json(path):
-    """What is written in a file, or None if it is missing or damaged."""
+    """Read a file back.
+
+    Args:
+        path: Where the file is.
+
+    Returns:
+        What is written in the file, or None if it is missing or damaged.
+    """
     try:
         with open(path, encoding="utf-8") as f:
             return json.load(f)
@@ -34,8 +52,19 @@ def read_json(path):
 
 
 def write_json(path, data):
-    """Write a file. Returns False if that was not possible (a read-only
-    folder, a full disk...), and the game simply carries on."""
+    """Write a file safely.
+
+    It is written under another name first and then swapped in, so a power cut
+    cannot leave half a file. If it cannot be written (a read-only folder, a
+    full disk...), the game simply carries on.
+
+    Args:
+        path: Where the file is.
+        data: What to write: anything JSON can hold.
+
+    Returns:
+        True if the file was written, or False if that was not possible.
+    """
     scratch = path + ".tmp"   # written first, then swapped in, so a
     try:                      # power cut cannot leave half a file
         with open(scratch, "w", encoding="utf-8") as f:
@@ -47,7 +76,17 @@ def write_json(path, data):
 
 
 def _sums(rows):
-    """A list of sums such as [3, "+", 4] (or [7, "<>", 5]), read back as tuples."""
+    """Read back a list of sums from a saved game.
+
+    Args:
+        rows: A list of sums such as [3, "+", 4] or [7, "<>", 5].
+
+    Returns:
+        The same sums, each as a tuple.
+
+    Raises:
+        ValueError: If it is not a list, or anything in it is not a sum.
+    """
     if not isinstance(rows, list):
         raise ValueError("not a list of sums")
     for row in rows:
@@ -58,8 +97,18 @@ def _sums(rows):
 
 
 def _kinds(game):
-    """The kinds of puzzle a saved game asks, such as ["+", "-"], read back as
-    a tuple. Each has to be one the game knows, and only there once."""
+    """Read back the kinds of puzzle a saved game asks.
+
+    Args:
+        game: A saved game, as a dictionary.
+
+    Returns:
+        The kinds, such as ("+", "-"), as a tuple.
+
+    Raises:
+        ValueError: If they are not a list of kinds the game knows, with each
+            there only once.
+    """
     kinds = game["kinds"]
     tidy = tidy_kinds(kinds)
     if not (isinstance(kinds, list) and tidy and len(tidy) == len(kinds)):
@@ -68,9 +117,19 @@ def _kinds(game):
 
 
 def _dangers(found):
-    """Which lands have an Uh-oh! in a saved game, and when it comes in each:
-    {land key: how many of the land's puzzles are solved when it comes}
-    (see dangers.py). Read back in the order of the lands."""
+    """Read back which lands have an Uh-oh! in a saved game, and when.
+
+    Args:
+        found: What the saved game says: {land key: how many of the land's
+            puzzles are solved when it comes} (see dangers.py).
+
+    Returns:
+        The same dictionary, in the order of the lands.
+
+    Raises:
+        ValueError: If it is not a dictionary, or names a land or a moment that
+            cannot be.
+    """
     keys = [land["key"] for land in LANDS]
     if not isinstance(found, dict):
         raise ValueError(f"not a list of Uh-oh! moments: {found!r}")
@@ -81,24 +140,39 @@ def _dangers(found):
 
 
 def stars_earned(game):
-    """How many stars a saved game has earned so far: one for every puzzle
-    solved, the puzzles that put an Uh-oh! right included. (Every land before
-    this one had its Uh-oh! put right, if it had one: there is no getting
-    past it otherwise.)"""
+    """Count the stars a saved game has earned so far.
+
+    There is one for every puzzle solved, the puzzles that put an Uh-oh! right
+    included. (Every land before this one had its Uh-oh! put right, if it had
+    one: there is no getting past it otherwise.)
+
+    Args:
+        game: A saved game, as a dictionary.
+
+    Returns:
+        How many stars that is.
+    """
     keys = [land["key"] for land in LANDS]
     before = sum(1 for key in game["dangers"] if keys.index(key) < game["land"])
     return game["land"] * QUESTIONS_PER_LAND + game["solved"] + before * dangers.PUZZLES + game["fixed"]
 
 
 def check(game):
-    """Look over a saved game read from the file. Returns it tidied up, or
-    None if it cannot be used: a damaged file, one saved by an older version
-    of the game, or one that no longer fits the settings in config.py.
+    """Look over a saved game read from the file, and tidy it up.
 
-    Besides how far the game has got, a saved game remembers which lands have
-    an Uh-oh! (`dangers`, see dangers.py), and how many puzzles have been
-    solved to put this land's right (`fixed`): none until it comes, and all
-    of them once it is put right."""
+    Besides how far the game has got, a saved game remembers which lands have an
+    Uh-oh! (`dangers`, see dangers.py), and how many puzzles have been solved to
+    put this land's right (`fixed`): none until it comes, and all of them once
+    it is put right.
+
+    Args:
+        game: What was read from the file. It can be anything at all, even None.
+
+    Returns:
+        The saved game, tidied up, or None if it cannot be used: a damaged file,
+        one saved by an older version of the game, or one that no longer fits
+        the settings in config.py.
+    """
     try:
         if not whole(game["version"], VERSION, VERSION) or game["level"] not in DIFFICULTIES:
             return None
@@ -124,19 +198,37 @@ class SaveFile:
     """One player's saved game. Given no path, it never reads or writes anything."""
 
     def __init__(self, path=None):
+        """Remember where the saved game is kept.
+
+        Args:
+            path: The file it is kept in. With None, nothing is ever read or
+                written.
+        """
         self.path = path
 
     def load(self):
-        """The saved game, or None if there is none that can be used."""
+        """Fetch the saved game.
+
+        Returns:
+            The saved game, or None if there is none that can be used.
+        """
         return check(read_json(self.path)) if self.path else None
 
     def store(self, game):
-        """Write the game down. Returns False if that was not possible (a
-        read-only folder, a full disk...), and the game simply carries on."""
+        """Write the game down.
+
+        Args:
+            game: The game to save, as a dictionary (see Journey.to_save in
+                scenes.py).
+
+        Returns:
+            True if it was written, or False if that was not possible (a
+            read-only folder, a full disk...). The game simply carries on.
+        """
         return bool(self.path) and write_json(self.path, dict(game, version=VERSION))
 
     def clear(self):
-        """Forget the saved game (the adventure was finished)."""
+        """Forget the saved game, because the adventure was finished."""
         if self.path:
             try:
                 os.remove(self.path)

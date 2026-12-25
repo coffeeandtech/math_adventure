@@ -40,8 +40,17 @@ MOST_ONES = 20      # up to here an answer is counted out in ones; beyond, in te
 
 
 def work_out(a, op, b):
-    """What a sum comes to. For "<>" (comparing) it is the sign that
-    belongs between the two numbers: ">", "<" or "="."""
+    """Work out what a sum comes to.
+
+    Args:
+        a: The first number.
+        op: The kind of puzzle (see KINDS).
+        b: The second number.
+
+    Returns:
+        The answer, as a whole number. For "<>" (comparing) it is the sign that
+        belongs between the two numbers instead: ">", "<" or "=".
+    """
     if op == "+":
         return a + b
     if op == "-":
@@ -63,19 +72,28 @@ class Question:
 
     @property
     def answer(self):
-        """What the sum comes to. For comparing it is the sign that
-        belongs between the two numbers: ">", "<" or "="."""
+        """What the sum comes to.
+
+        For comparing it is the sign that belongs between the two numbers: ">",
+        "<" or "=".
+        """
         return work_out(self.a, self.op, self.b)
 
 
 def counters(cap):
-    """What an answer is counted out with when `cap` is the land's biggest
-    number: what each button adds, biggest first, and the most that can be
-    counted out altogether.
+    """Choose what an answer is counted out with in a land.
 
-    Ten ones change into a ten, and ten tens into a hundred, as they do with
-    the beads, so 19 and one more is 20, and 95 and ten more is 105. A button
-    only stops adding when that would go past the most."""
+    Ten ones change into a ten, and ten tens into a hundred, as they do with the
+    beads, so 19 and one more is 20, and 95 and ten more is 105. A button only
+    stops adding when that would go past the most.
+
+    Args:
+        cap: The biggest number allowed in the land.
+
+    Returns:
+        Two things: what each button adds, biggest first, such as (10, 1); and
+        the most that can be counted out altogether.
+    """
     if cap <= MOST_ONES:
         return (1,), 10 if cap <= 10 else MOST_ONES
     if cap < 100:
@@ -84,23 +102,39 @@ def counters(cap):
 
 
 def tidy_kinds(kinds):
-    """The kinds of puzzle in `kinds` that the game knows (see KINDS), each
-    once, in the order they are offered. Anything that is not a list (or a
-    tuple, or a set) of kinds comes back as ()."""
+    """Keep only the kinds of puzzle that the game knows.
+
+    Args:
+        kinds: The kinds to look through. It can be anything at all.
+
+    Returns:
+        The kinds that are in KINDS, each once, in the order they are offered.
+        Anything that is not a list (or a tuple, or a set) of kinds comes back
+        as ().
+    """
     if not isinstance(kinds, (list, tuple, set, frozenset)) or not all(isinstance(k, str) for k in kinds):
         return ()
     return tuple(k for k in KINDS if k in kinds)
 
 
 def plan(kinds, games):
-    """What each land asks: one tuple of kinds of puzzle for every land, when
-    `kinds` are the ones ticked and games[land] is the game each land plays.
+    """Share the ticked kinds of puzzle out over the lands.
 
-    Comparing has a land of its own: the land that plays "compare". The
-    sums take the other lands in turn, and the last land mixes them. When
-    there are as many kinds as lands, each simply gets its own. With no land
-    of its own (only comparing is ticked, or no land plays "compare", or
-    every land does), comparing takes its turn like the rest.
+    Comparing has a land of its own: the land that plays "compare". The sums
+    take the other lands in turn, and the last land mixes them. When there are
+    as many kinds as lands, each simply gets its own. With no land of its own
+    (only comparing is ticked, or no land plays "compare", or every land does),
+    comparing takes its turn like the rest.
+
+    Args:
+        kinds: The kinds of puzzle that are ticked.
+        games: The game each land plays, in the order of the lands (see GAMES).
+
+    Returns:
+        What each land asks: a list with one tuple of kinds for every land.
+
+    Raises:
+        ValueError: If no kind of puzzle is ticked, or none that the game knows.
     """
     kinds = tidy_kinds(kinds)
     if not kinds:
@@ -126,14 +160,25 @@ def plan(kinds, games):
 
 @lru_cache(maxsize=None)
 def possible_sums(cap, op):
-    """Every puzzle of one kind a land may ask, as (a, op, b), when `cap` is
-    its biggest number.
+    """List every puzzle of one kind that a land may ask.
 
-    Totals stay in the upper half of the range so that harder levels do not
-    ask 1 + 1 (in sharing, that is the number shared out; in comparing,
-    the bigger of the two), and no answer is ever below zero. Times sums keep
-    to the times tables, sharing always comes out exact with none left over,
-    and two numbers to compare are close enough to need a moment's thought.
+    Totals stay in the upper half of the range so that harder levels do not ask
+    1 + 1 (in sharing, that is the number shared out; in comparing, the bigger
+    of the two), and no answer is ever below zero. Times sums keep to the times
+    tables, sharing always comes out exact with none left over, and two numbers
+    to compare are close enough to need a moment's thought.
+
+    The list is kept, so it is only worked out once.
+
+    Args:
+        cap: The biggest number allowed in the land.
+        op: The kind of puzzle (see KINDS).
+
+    Returns:
+        A tuple of puzzles, each written as (a, op, b).
+
+    Raises:
+        ValueError: If `op` is not a kind of puzzle the game knows.
     """
     low = max(2, cap // 2)
     if op == "+":
@@ -153,7 +198,17 @@ def possible_sums(cap, op):
 
 
 def _too_easy(a_sum):
-    """3 - 3, 5 × 1, 1 × 5, 6 ÷ 1 and 6 ÷ 6: worth meeting, but only now and then."""
+    """Spot a sum that is almost too easy.
+
+    These are 3 - 3, 5 × 1, 1 × 5, 6 ÷ 1 and 6 ÷ 6: worth meeting, but only now
+    and then.
+
+    Args:
+        a_sum: The sum, written as (a, op, b).
+
+    Returns:
+        True if it is one of those, otherwise False.
+    """
     a, op, b = a_sum
     return (op == "-" and a == b) or (op == "*" and 1 in (a, b)) or (op == "/" and b in (1, a))
 
@@ -172,6 +227,20 @@ class QuestionMaker:
     """
 
     def __init__(self, caps, ops, n_choices, rng=None, games=None, plus_minus_game=None):
+        """Get ready to make puzzles for one play-through.
+
+        Args:
+            caps: The biggest number allowed in each land.
+            ops: The kinds of puzzle each land asks, such as ("+",) or ("+",
+                "-") (see KINDS, and plan).
+            n_choices: How many answers there are to pick from.
+            rng: Where the luck comes from: a random.Random. Left out, a new one
+                is made.
+            games: The game each land plays with times and sharing (see GAMES).
+                Left out, every land plays "pick".
+            plus_minus_game: The game that adding and taking away are played
+                with in every land. Left out, they play the land's own game too.
+        """
         self.caps = caps
         self.ops = ops
         self.games = games or ("pick",) * len(caps)
@@ -183,6 +252,18 @@ class QuestionMaker:
         self._land = None
 
     def make(self, land):
+        """Make the next puzzle for a land.
+
+        A sum is never asked twice in one land unless there are no others left.
+        One that was asked in an earlier land may come back, but new ones are
+        likelier.
+
+        Args:
+            land: Which land it is, counting from 0.
+
+        Returns:
+            The new puzzle, as a Question.
+        """
         if land != self._land:
             self._land, self._here = land, []
         cap = self.caps[land]
@@ -211,34 +292,71 @@ class QuestionMaker:
         return Question(a, b, op, self._near(answer, work_out(a, MIX_UP[op], b), cap), game)
 
     def memory(self):
-        """What a saved game has to keep so as not to repeat itself later:
-        the sums asked in this land, and in the whole game."""
+        """Gather what a saved game must keep so as not to repeat itself.
+
+        Returns:
+            A dictionary with the sums asked in this land ("here") and in the
+            whole game ("asked").
+        """
         return dict(here=list(self._here), asked=sorted(self._asked))
 
     def remember(self, land, here, asked):
-        """Pick up where a saved game left off (see memory)."""
+        """Pick up where a saved game left off (see memory).
+
+        Args:
+            land: Which land it is, counting from 0.
+            here: The sums already asked in that land.
+            asked: The sums already asked in the whole game.
+        """
         self._land, self._here, self._asked = land, list(here), set(asked)
 
     def _next_op(self, ops):
-        """In a land that mixes kinds of puzzle, keep them in balance."""
+        """Choose the kind of puzzle to ask next, keeping the kinds in balance.
+
+        Args:
+            ops: The kinds of puzzle the land asks.
+
+        Returns:
+            One of the kinds that has been asked least often in this land so
+            far.
+        """
         asked = {op: sum(1 for _, o, _ in self._here if o == op) for op in ops}
         fewest = min(asked.values())
         return self.rng.choice([op for op in ops if asked[op] == fewest])
 
     def game_for(self, land, op):
-        """The game a puzzle of kind `op` is played with in a land. Adding
-        and taking away play the level's game (plus_minus_game), the same in
-        every land; times and sharing play the land's own. Comparing is
+        """Choose the game a puzzle is played with in a land.
+
+        Adding and taking away play the level's game (plus_minus_game), the same
+        in every land; times and sharing play the land's own. Comparing is
         always played as "compare", and a sum never is (there, it is simply
-        picked)."""
+        picked).
+
+        Args:
+            land: Which land it is, counting from 0.
+            op: The kind of puzzle (see KINDS).
+
+        Returns:
+            The name of the game (see GAMES).
+        """
         if op == COMPARE:
             return "compare"
         game = self.plus_minus_game if op in ("+", "-") and self.plus_minus_game else self.games[land]
         return "pick" if game == "compare" else game
 
     def _same_or_not(self, pairs):
-        """Two numbers to compare. Now and then they are the same (see
-        SAME_CHANCE), but never twice in one land."""
+        """Decide whether two numbers to compare should be the same.
+
+        Now and then they are (see SAME_CHANCE), but never twice in one land.
+
+        Args:
+            pairs: The puzzles to choose from, each written as (a, op, b).
+
+        Returns:
+            The ones whose numbers are the same, or the ones whose numbers are
+            different. If there are none of the sort that was wanted, the
+            others.
+        """
         same = [p for p in pairs if p[0] == p[2]]
         different = [p for p in pairs if p[0] != p[2]]
         had_same = any(a == b for a, op, b in self._here if op == COMPARE)
@@ -247,8 +365,18 @@ class QuestionMaker:
         return different or same
 
     def _near(self, right, tempting, cap):
-        """Numbers to pick from: the right one, with wrong ones close by.
-        `tempting` is a wrong one that comes from a likely mistake."""
+        """Choose the numbers to pick from: the right one, and some close by.
+
+        Args:
+            right: The right answer.
+            tempting: A wrong answer that comes from a likely mistake, such as
+                adding instead of taking away.
+            cap: The biggest number allowed in the land.
+
+        Returns:
+            The numbers to pick from, smallest first, with the right one among
+            them.
+        """
         near = {right - 2, right - 1, right + 1, right + 2, tempting}
         pool = sorted(n for n in near if n != right and 0 <= n <= cap + 2)
         self.rng.shuffle(pool)
@@ -263,8 +391,17 @@ class QuestionMaker:
         return tuple(sorted(wrong + [right]))
 
     def _line(self, answer, cap):
-        """The numbers along a number line that has the answer somewhere on
-        it. Small numbers get the whole line, from 0; bigger ones a stretch
-        of it, and the answer may be anywhere along that."""
+        """Choose the numbers along a number line, with the answer on it.
+
+        Small numbers get the whole line, from 0. Bigger ones get a stretch of
+        it, and the answer may be anywhere along that.
+
+        Args:
+            answer: The right answer.
+            cap: The biggest number allowed in the land.
+
+        Returns:
+            The numbers on the line, smallest first.
+        """
         start = 0 if cap <= HOPS else max(0, answer - self.rng.randint(0, HOPS))
         return tuple(range(start, start + HOPS + 1))

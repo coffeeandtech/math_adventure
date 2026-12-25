@@ -34,7 +34,19 @@ MEADOW, WOODS, RIVER, MOUNTAIN = 0, 1, 2, 3     # butterflies, acorns, fish, sno
 
 
 def puzzle(a, op, b, game="pick"):
-    """A puzzle as a game would ask it, with things to pick from that suit the game."""
+    """Make a puzzle as a game would ask it.
+
+    It comes with the things to pick from that suit the game.
+
+    Args:
+        a: The first number in the puzzle.
+        op: The kind of puzzle: "+", "-", "*", "/" or "<>".
+        b: The second number in the puzzle.
+        game: The game it is played as, such as "pick" or "hop".
+
+    Returns:
+        The puzzle (see Question in questions.py).
+    """
     answer = Question(a, b, op, (), game).answer
     if game == "compare":
         choices = ("<", "=", ">")
@@ -49,32 +61,61 @@ def puzzle(a, op, b, game="pick"):
 
 
 def every_sum(level, op):
-    """Every puzzle of one kind that a level can ask, in any of its lands."""
+    """List every puzzle of one kind that a level can ask in any land.
+
+    Args:
+        level: Which level: "easy", "medium" or "hard".
+        op: The kind of puzzle: "+", "-", "*", "/" or "<>".
+
+    Returns:
+        The puzzles, each as (first number, kind, second number), in order.
+    """
     return sorted({s for cap in DIFFICULTIES[level]["caps"] for s in possible_sums(cap, op)})
 
 
 @unittest.skipIf(pygame is None, "pygame is not installed")
 class KindsInPlayTests(unittest.TestCase):
     def setUp(self):
+        """Walk a robot into the first land of a Hard game of times puzzles."""
         self.bot = Robot()
         self.bot.start("hard", game="pick", kinds=("*",))
         self.bot.enter_land()
         self.sc = self.bot.scene
 
     def ask(self, q):
-        """Put this puzzle on the card, instead of one the game makes up."""
+        """Put this puzzle on the card, instead of one the game makes up.
+
+        Args:
+            q: The puzzle (see Question in questions.py).
+
+        Returns:
+            The land's screen.
+        """
         self.bot.app.journey.maker.make = lambda land: q
         self.sc.ask()
         return self.sc
 
     def words(self, land, a, op, b, game="pick", found=False):
-        """The words on the card for a puzzle, as they would be in one of the lands."""
+        """Find the words on the card for a puzzle, in one of the lands.
+
+        Args:
+            land: Which land, counting from 0.
+            a: The first number in the puzzle.
+            op: The kind of puzzle: "+", "-", "*", "/" or "<>".
+            b: The second number in the puzzle.
+            game: The game it is played as, such as "pick" or "compare".
+            found: True for the words once the answer has been found.
+
+        Returns:
+            The words, as they would be on the card.
+        """
         self.sc.land = LANDS[land]
         played = self.sc._game(game)
         played.q = Question(a, b, op, (), game)
         return played.caption(found)
 
     def test_the_sign_in_the_big_sum(self):
+        """Each kind of puzzle shows its own sign, and the sum fits the card."""
         biggest = {"+": [(100, 100)], "-": [(200, 199)], "*": [(100, 2), (2, 100)], "/": [(200, 2), (200, 100)]}
         for op, sign in SIGNS.items():
             for a, b in [(12, 3)] + biggest[op]:
@@ -89,6 +130,7 @@ class KindsInPlayTests(unittest.TestCase):
         self.assertEqual(len(set(colors)), 4)                # each sign has a colour of its own
 
     def test_every_sum_asks_for_the_number_after_the_equals(self):
+        """Every sum asks for the one number after the "="."""
         # The rule: whatever the game, a sum never asks 9 − ? = 5. Both of its
         # numbers are there to see, and the player finds the one number after
         # the "=": 9 − 4 = ?. (Comparing, 7 ? 4, has no "=", so it is left out.)
@@ -124,6 +166,7 @@ class KindsInPlayTests(unittest.TestCase):
                     bot.wait_for_question()
 
     def test_the_words_on_the_card(self):
+        """The words say what the puzzle is about, in good English."""
         said = [
             # times, and sharing
             (WOODS, 3, "*", 4, "pick", "3 groups of 4 acorns. How many altogether?"),
@@ -149,6 +192,7 @@ class KindsInPlayTests(unittest.TestCase):
             self.assertEqual(self.words(WOODS, a, COMPARE, b, "compare", found=True), words)
 
     def test_the_words_always_fit_the_card(self):
+        """The longest words of every land fit on the card."""
         # The longest words of every land, with every puzzle of the Hard level.
         room = self.sc.CARD.w - 60
         smallest = 20                                         # the smallest size the words on the card may be
@@ -164,6 +208,7 @@ class KindsInPlayTests(unittest.TestCase):
                     self.assertLessEqual(text_width(self.sc.caption, self.sc.caption_size), room, words)
 
     def test_things_to_count_in_equal_groups(self):
+        """Times and sharing show equal groups, or one pile if too many."""
         # Every way of making up to MOST_PICTURES in equal groups: pictures, which always fit.
         sums = [(g, "*", e) for g in range(1, 21) for e in range(1, 21) if g * e <= scenes.MOST_PICTURES]
         sums += [(g * e, "/", g) for g, _, e in sums]
@@ -184,6 +229,7 @@ class KindsInPlayTests(unittest.TestCase):
             self.assertEqual(in_groups, (a, op, b) not in one_pile, where)
 
     def test_every_times_and_sharing_puzzle_fits(self):
+        """Things to count fit the card for all times and sharing puzzles."""
         for level in DIFFICULTIES:
             for op in ("*", "/"):
                 for a, _, b in every_sum(level, op):
@@ -191,9 +237,20 @@ class KindsInPlayTests(unittest.TestCase):
                     self.check_groups(sc, sc.q, f"{a} {op} {b} ({level})")
 
     def check_groups(self, sc, q, where):
-        """The things to count for times or sharing: equal groups, pictures or
-        blocks as they should be, and all on the card. True if they are shown
-        in groups, False if there were too many groups and it is one pile."""
+        """Check the things to count for a times or sharing puzzle.
+
+        They must be equal groups, pictures or blocks as they should be, and all
+        on the card.
+
+        Args:
+            sc: The land's screen, with the puzzle on its card.
+            q: The puzzle (see Question in questions.py).
+            where: What to call this puzzle if a check fails.
+
+        Returns:
+            True if they are shown in groups, or False if there were too many
+            groups and it is one pile.
+        """
         groups, each = (q.a, q.b) if q.op == "*" else (q.b, q.answer)
         boxes = sc.dots["boxes"]
         in_groups = len(boxes) == groups
@@ -223,6 +280,7 @@ class KindsInPlayTests(unittest.TestCase):
         return in_groups
 
     def test_hopping_sets_off_from_the_paw_print_only_when_adding_or_taking_away(self):
+        """Only adding and taking away mark where to hop from with a paw."""
         line = tuple(range(HOPS + 1))
         for a, op, b, paw in ((3, "+", 4, True), (8, "-", 3, True), (2, "*", 4, False), (8, "/", 2, False)):
             sc = self.ask(Question(a, b, op, line, "hop"))
@@ -242,6 +300,7 @@ class ComparingTests(unittest.TestCase):
     SAID = ["less than", "equal to", "greater than"]
 
     def setUp(self):
+        """Walk a robot into the comparing land of an Easy game."""
         self.bot = Robot()
         self.bot.start("easy", kinds=(COMPARE,))
         self.bot.app.journey.land = MOUNTAIN          # (the land comparing has to itself)
@@ -250,7 +309,15 @@ class ComparingTests(unittest.TestCase):
         self.assertEqual(self.sc.q.game, "compare")
 
     def ask(self, a, b):
-        """Put this pair on the card, and wait until the buttons can be pressed."""
+        """Put this pair on the card, and wait until it can be answered.
+
+        Args:
+            a: The first number in the puzzle.
+            b: The second number in the puzzle.
+
+        Returns:
+            The land's screen.
+        """
         q = puzzle(a, COMPARE, b, "compare")
         self.bot.app.journey.maker.make = lambda land: q
         self.sc.ask()
@@ -258,12 +325,27 @@ class ComparingTests(unittest.TestCase):
         return self.sc
 
     def button(self, sign):
+        """Find the button for one of the signs.
+
+        Args:
+            sign: The sign on it: "<", "=" or ">".
+
+        Returns:
+            The button.
+        """
         return next(b for b in self.sc.game.choices if b.tag == sign)
 
     def type(self, key, char):
+        """Press one key on the keyboard.
+
+        Args:
+            key: Which key it is (one of pygame's K_ numbers).
+            char: What the key types.
+        """
         self.bot.app.key(key, char)
 
     def test_three_sign_buttons_less_equal_greater(self):
+        """There are three sign buttons, the same size and evenly spaced."""
         sc = self.ask(7, 4)
         buttons = sc.game.choices
         self.assertEqual([b.label for b in buttons], self.SIGNS)    # left to right
@@ -281,6 +363,7 @@ class ComparingTests(unittest.TestCase):
         self.assertEqual(sc.game.sum(), ["7", None, "4"])          # the numbers stay in the sum, not on buttons
 
     def test_the_right_sign_wins(self):
+        """The right sign earns a star, and a wrong one is a gentle try."""
         for a, b, sign, words in ((7, 4, ">", "7 is greater than 4"), (4, 7, "<", "4 is less than 7"),
                                   (6, 6, "=", "6 is equal to 6")):
             sc = self.ask(a, b)
@@ -302,12 +385,14 @@ class ComparingTests(unittest.TestCase):
             self.bot.wait_for_question()
 
     def test_right_first_time(self):
+        """A right sign at the first try counts as right first time."""
         sc = self.ask(3, 8)
         self.bot.press(self.button("<"))
         self.assertEqual((sc.phase, sc.tries, sc.caption), ("cheer", 0, "3 is less than 8"))
         self.assertEqual(self.bot.app.journey.first_try, 1)
 
     def test_typing_the_sign(self):
+        """Typing a sign presses its button, and digits do nothing."""
         sc = self.ask(7, 4)
         for key, char in ((pygame.K_7, "7"), (pygame.K_4, "4"), (pygame.K_1, "1")):   # digits do nothing here
             self.type(key, char)
@@ -331,6 +416,7 @@ class ComparingTests(unittest.TestCase):
         self.assertEqual(sc.caption, "7 is greater than 4")
 
     def test_typing_each_sign_presses_its_own_button(self):
+        """Each of the three signs can be typed to give the right answer."""
         for a, b, key, char in ((2, 9, pygame.K_COMMA, "<"), (5, 5, pygame.K_EQUALS, "="),
                                 (9, 2, pygame.K_PERIOD, ">")):
             sc = self.ask(a, b)
@@ -341,6 +427,7 @@ class ComparingTests(unittest.TestCase):
             self.bot.wait_for_question()
 
     def test_the_signs_do_nothing_in_the_other_games(self):
+        """Typing a sign does nothing when the answer is a number."""
         for game in ("pick", "count"):
             bot = Robot()
             bot.start("easy", game, kinds=("+",))

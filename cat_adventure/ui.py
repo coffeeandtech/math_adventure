@@ -25,9 +25,25 @@ GREY = (150, 160, 186)    # for buttons that are not the main thing to press, an
 
 
 def brightness(color):
-    """How light a colour looks, from 0 (black) to 1 (white). Green looks
-    much lighter than blue, so they do not count the same."""
+    """Measure how light a colour looks.
+
+    Green looks much lighter than blue, so they do not count the same.
+
+    Args:
+        color: The colour, as (red, green, blue), each from 0 to 255.
+
+    Returns:
+        How light it looks, from 0 (black) to 1 (white).
+    """
     def linear(c):
+        """Turn part of a colour into how much light it really gives off.
+
+        Args:
+            c: How much red, green or blue there is, from 0 to 255.
+
+        Returns:
+            The amount of light, from 0 to 1.
+        """
         c /= 255
         return c / 12.92 if c <= 0.04 else ((c + 0.055) / 1.055) ** 2.4
     r, g, b = (linear(c) for c in color[:3])
@@ -35,11 +51,19 @@ def brightness(color):
 
 
 def number_color(n):
-    """The colour a number wears: its Montessori bead colour (see BEAD_COLORS
-    in config.py). Numbers bigger than 10 are made of golden beads, so they
-    are gold; 0 has no beads at all, so it is plain grey. Returns (colour,
-    colour to write the number in): dark writing on light colours like
-    yellow, white, pink and gold, and white writing on the others."""
+    """Choose the colour a number wears: its Montessori bead colour.
+
+    The colours are BEAD_COLORS in config.py. Numbers bigger than 10 are made of
+    golden beads, so they are gold; 0 has no beads at all, so it is plain grey.
+
+    Args:
+        n: The number.
+
+    Returns:
+        Two colours: the number's own, and the one to write it in. That is dark
+        writing on light colours like yellow, white, pink and gold, and white
+        writing on the others.
+    """
     face = GREY if n <= 0 else BEAD_COLORS[min(n, 10)]
     return face, INK if brightness(face) > 0.36 else WHITE
 
@@ -49,6 +73,20 @@ class Button:
 
     def __init__(self, rect, label="", color=BLUE, size=44, sub=None, pips=0,
                  icon=None, tag=None, radius=26, ink=WHITE):
+        """Make a button. It can be pressed straight away.
+
+        Args:
+            rect: Where it goes on the board, as (x, y, width, height).
+            label: The writing on it.
+            color: Its colour.
+            size: How big the writing is.
+            sub: A smaller line of writing under the label, or None.
+            pips: How many little stars there are in a row above the label.
+            icon: A picture to the left of the label, or None.
+            tag: Anything its owner wants to remember about it.
+            radius: How round its corners are.
+            ink: The colour of the writing.
+        """
         self.rect = pygame.Rect(rect)
         self.label = label
         self.color = color
@@ -71,39 +109,78 @@ class Button:
 
     # ---- things you can ask a button to do
     def appear(self, delay=0.0):
+        """Pop in, after a little wait.
+
+        Args:
+            delay: How long to wait, in seconds.
+
+        Returns:
+            The button itself, so that this can go on the end of making one.
+        """
         self.age = -delay
         return self
 
     def vanish(self):
+        """Shrink away, and stop being pressable straight away."""
         self.enabled = False
         if self.leaving is None:
             self.leaving = 0.18
 
     def shake(self):
+        """Wobble from side to side, as a gentle "no"."""
         self.shake_t = 0.45
 
     def press(self):
+        """Squash a little, to show that it was pressed."""
         self.squish_t = 0.12
 
     def set_label(self, label):
+        """Change the writing on it.
+
+        Args:
+            label: The new writing.
+        """
         self.label = label
         self._images.clear()
 
     def set_icon(self, icon):
+        """Change the picture on it.
+
+        Args:
+            icon: The new picture, or None for no picture.
+        """
         self.icon = icon
         self._images.clear()
 
     def set_color(self, color):
+        """Change its colour.
+
+        Args:
+            color: The new colour.
+        """
         if color != self.color:
             self.color = color
             self._images.clear()
 
     def hit(self, pos):
+        """Check whether a tap landed on this button, and it can be pressed.
+
+        Args:
+            pos: Where the tap was on the board, as (x, y).
+
+        Returns:
+            True if it can be pressed there, otherwise False.
+        """
         return (self.enabled and not self.gone and self.age >= 0.1
                 and self.rect.collidepoint(pos))
 
     # ---- every frame
     def update(self, dt):
+        """Move the button on a little: popping in, wobbling, shrinking away.
+
+        Args:
+            dt: Seconds since the last time.
+        """
         self.age += dt
         self.shake_t = max(0.0, self.shake_t - dt)
         self.squish_t = max(0.0, self.squish_t - dt)
@@ -113,6 +190,11 @@ class Button:
                 self.gone = True
 
     def draw(self, dst):
+        """Draw the button, unless it has gone or is still waiting to pop in.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         if self.gone or self.age < 0:
             return
         scale = ease_out_back(self.age / 0.3) if self.age < 0.3 else 1.0
@@ -134,6 +216,15 @@ class Button:
                                            round(self.rect.centery + self.LIP / 2))))
 
     def _image(self, look):
+        """Make the picture of the button, kept for reuse.
+
+        Args:
+            look: How it should look: "normal", "hover" (the mouse is over it),
+                "off" (greyed out) or "win" (green).
+
+        Returns:
+            The picture.
+        """
         img = self._images.get(look)
         if img is not None:
             return img
@@ -157,6 +248,13 @@ class Button:
         ow = 2 if edge else 0
 
         def put(surface, cx, cy):
+            """Put a small picture on the button.
+
+            Args:
+                surface: The small picture.
+                cx: Where its middle goes, across.
+                cy: Where its middle goes, down.
+            """
             img.blit(surface, surface.get_rect(center=(round(cx), round(cy))))
 
         if self.pips or self.sub:  # stacked: stars, label, small print
@@ -183,9 +281,26 @@ class StarButton(Button):
     """A star in the sky with a number on it."""
 
     def __init__(self, center, size, label, tag=None):
+        """Make a star.
+
+        Args:
+            center: Where its middle goes on the board, as (x, y).
+            size: How big it is across.
+            label: The number on it.
+            tag: Anything its owner wants to remember about it.
+        """
         super().__init__((center[0] - size / 2, center[1] - size / 2, size, size), label, YELLOW, tag=tag)
 
     def _image(self, look):
+        """Make the picture of the star with its number, kept for reuse.
+
+        Args:
+            look: How it should look: "normal", "hover" (the mouse is over it),
+                "off" (greyed out) or "win" (green).
+
+        Returns:
+            The picture.
+        """
         img = self._images.get(look)
         if img is not None:
             return img
@@ -210,11 +325,25 @@ class CornerButton(Button):
     SIZE = 26   # the writing: small enough for "Treehouse" to fit beside its picture
 
     def __init__(self, label, color, icon, row=0, delay=0.0):
+        """Make a way in.
+
+        Args:
+            label: The writing on it.
+            color: Its colour.
+            icon: The picture beside the writing.
+            row: Which row it is in: 0 is the top one, and 1 is under it.
+            delay: How long to wait before it pops in, in seconds.
+        """
         super().__init__((14, 10 + 66 * row, 190, 56), label, color, size=self.SIZE, radius=24, icon=icon)
         self.appear(delay)
         self.tempting = False
 
     def draw(self, dst):
+        """Draw the button, and its bouncing star while that is switched on.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         super().draw(dst)
         if self.tempting and self.age >= 0.3 and not self.gone:
             hop = abs(math.sin(self.age * 3.2)) * 9
@@ -244,12 +373,31 @@ class ItemTile(Button):
     }
 
     def __init__(self, rect, name, price, picture):
+        """Make a tile for something to buy.
+
+        Args:
+            rect: Where it goes on the board, as (x, y, width, height).
+            name: The name of the thing (see ITEMS in wardrobe.py, and THINGS in
+                treehouse.py).
+            price: What it costs, in stars.
+            picture: What draws it: a function given its name, and how wide and
+                how high the picture can be.
+        """
         super().__init__(rect, tag=name, radius=22)
         self.price = price
         self.picture = picture
         self.state = "price"
 
     def _image(self, look):
+        """Make the picture of the tile in its present state, kept for reuse.
+
+        Args:
+            look: How it should look: "normal", "hover" (the mouse is over it),
+                "off" (greyed out) or "win" (green).
+
+        Returns:
+            The picture.
+        """
         key = (self.state, look)
         img = self._images.get(key)
         if img is not None:
@@ -291,16 +439,47 @@ class Checkbox(Button):
     LOOKS = {True: ((236, 250, 240), GREEN), False: (WHITE, (208, 214, 230))}   # (tile, edge)
 
     def __init__(self, rect, sign, name, ticked=False, tag=None, size=24):
+        """Make a tick box.
+
+        Args:
+            rect: Where it goes on the board, as (x, y, width, height).
+            sign: The sign, such as "+".
+            name: The words after it, such as "Adding".
+            ticked: True if it is ticked to begin with.
+            tag: Anything its owner wants to remember about it.
+            size: How big the writing is.
+        """
         super().__init__(rect, name, GREEN, size=size, tag=tag, radius=20, ink=INK)
         self.sign = sign
         self.ticked = ticked
 
     @classmethod
     def snug(cls, sign, name, size, h):
-        """How wide a tick box `h` tall must be to fit its writing (the sign is a little bigger)."""
+        """Work out how wide a tick box must be to fit its writing.
+
+        The sign is a little bigger than the words.
+
+        Args:
+            sign: The sign, such as "+".
+            name: The words after it, such as "Adding".
+            size: How big the writing is.
+            h: How high the tick box is.
+
+        Returns:
+            The width.
+        """
         return 2 * cls.PAD + (h - 22) + cls.GAP + text_width(sign, size + 6) + 7 + text_width(name, size)
 
     def _image(self, look):
+        """Make the picture of the tick box, ticked or not, kept for reuse.
+
+        Args:
+            look: How it should look: "normal", "hover" (the mouse is over it),
+                "off" (greyed out) or "win" (green).
+
+        Returns:
+            The picture.
+        """
         key = (self.ticked, look)
         img = self._images.get(key)
         if img is not None:
@@ -347,12 +526,32 @@ class PlayerCard(Button):
     CAT_SIZE = 0.5
 
     def __init__(self, rect, color, name="", stars=0, outfits=None, tag=None):
+        """Make a card.
+
+        Args:
+            rect: Where it goes on the board, as (x, y, width, height).
+            color: The colour of its edge.
+            name: The player's name, or "" if nobody's name is on it yet.
+            stars: How many stars the player has to spend.
+            outfits: What each cat has on: {"pumpkin": (...), "pepper": (...)}.
+            tag: Anything its owner wants to remember about it, such as the
+                player.
+        """
         super().__init__(rect, name, color, tag=tag, radius=30)
         self.stars = stars
         self.outfits = outfits or {}
         self.crossed = False
 
     def _image(self, look):
+        """Make the picture of the card, crossed or not, kept for reuse.
+
+        Args:
+            look: How it should look: "normal", "hover" (the mouse is over it),
+                "off" (greyed out) or "win" (green).
+
+        Returns:
+            The picture.
+        """
         key = (self.crossed, look)
         img = self._images.get(key)
         if img is not None:
@@ -376,6 +575,16 @@ class PlayerCard(Button):
         return img
 
     def _fill(self, img, w, h):
+        """Put the name, the cats and the stars on the card.
+
+        A game from before there were players has nobody's name on it yet, so it
+        says "Who is this?" instead.
+
+        Args:
+            img: The picture of the card so far, to draw on.
+            w: How wide it is.
+            h: How high it is.
+        """
         # A game from before there were players has nobody's name on it yet.
         name, ink = (self.label, INK) if self.label else ("Who is this?", (150, 158, 186))
         text = render_text(name, fit_size(name, (36, 32, 28, 24, 20), w - 40), ink)
@@ -398,6 +607,13 @@ class NewPlayerCard(PlayerCard):
     FACE = (238, 250, 240)
 
     def _fill(self, img, w, h):
+        """Put a big plus sign and "New player" on the card.
+
+        Args:
+            img: The picture of the card so far, to draw on.
+            w: How wide it is.
+            h: How high it is.
+        """
         plus = render_text("+", 150, self.color)
         img.blit(plus, plus.get_rect(center=(w // 2, h // 2 - 34)))
         text = render_text("New player", 32, INK)
@@ -408,14 +624,38 @@ class Bits:
     """Little pictures that fly about: stars from a right answer, confetti."""
 
     def __init__(self):
+        """Begin with nothing flying about."""
         self.items = []
         self._turned = {}
 
     def add(self, image, x, y, vx, vy, life=1.0, gravity=700.0, spin=0.0):
+        """Send one little picture flying.
+
+        Args:
+            image: The picture.
+            x: Where it starts, across the board.
+            y: Where it starts, down the board.
+            vx: How fast it goes across, in pixels a second.
+            vy: How fast it goes down, in pixels a second. Less than 0 is up.
+            life: How long it lasts, in seconds. It fades away at the end.
+            gravity: How strongly it is pulled down. Less than 0 makes it float
+                up.
+            spin: How fast it turns, in degrees a second.
+        """
         self.items.append(dict(image=image, x=x, y=y, vx=vx, vy=vy, age=0.0, life=life,
                                gravity=gravity, spin=spin, angle=random.uniform(0, 360)))
 
     def burst(self, x, y, images, n=16, speed=(160, 430), life=(0.7, 1.2)):
+        """Send a lot of little pictures flying out in every direction.
+
+        Args:
+            x: Where they start, across the board.
+            y: Where they start, down the board.
+            images: The pictures to choose from. Each one is picked by luck.
+            n: How many to send.
+            speed: The slowest and the fastest they may go, in pixels a second.
+            life: The shortest and the longest they may last, in seconds.
+        """
         for _ in range(n):
             a = random.uniform(0, math.tau)
             v = random.uniform(*speed)
@@ -423,6 +663,11 @@ class Bits:
                      random.uniform(*life), spin=random.uniform(-240, 240))
 
     def update(self, dt):
+        """Move everything on a little, and forget what has faded or fallen.
+
+        Args:
+            dt: Seconds since the last time.
+        """
         for b in self.items:
             b["age"] += dt
             b["vy"] += b["gravity"] * dt
@@ -432,6 +677,11 @@ class Bits:
         self.items = [b for b in self.items if b["age"] < b["life"] and b["y"] < 800]
 
     def draw(self, dst):
+        """Draw everything that is flying about.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         for b in self.items:
             step = int(b["angle"] // 30) % 12 if b["spin"] else 0
             key = (id(b["image"]), step)
@@ -451,14 +701,31 @@ SEASON_EDGES = {"spring": (255, 150, 190), "summer": (255, 176, 40),
 
 
 def season_badge(season):
-    """A little label with the season's picture and its name (see seasons.py,
-    and SEASON_NAMES in config.py), for the title screen and the treehouse.
-    It is only to look at: tapping it does nothing."""
+    """Make a little label with the season's picture and its name.
+
+    It is for the title screen and the treehouse. It is only to look at: tapping
+    it does nothing. The names are SEASON_NAMES in config.py.
+
+    Args:
+        season: One of SEASONS (see seasons.py).
+
+    Returns:
+        The picture of the badge.
+    """
     return _badge(season, season_name(season))
 
 
 @lru_cache(maxsize=None)
 def _badge(season, name):
+    """Draw the badge, kept for reuse.
+
+    Args:
+        season: One of SEASONS (see seasons.py).
+        name: What to call it on the badge.
+
+    Returns:
+        The picture of the badge.
+    """
     size = fit_size(name, (26, 22, 18, 15), 150)
     w = 58 + text_width(name, size) + 18
     img = panel(w, 46, WHITE, 23, border=SEASON_EDGES[season], bw=3).copy()

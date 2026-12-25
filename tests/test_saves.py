@@ -32,6 +32,7 @@ OLD_GAME = dict(version=VERSION - 1, level="easy", kinds=["+", "-"], land=3, sol
 
 class SaveFileTests(unittest.TestCase):
     def setUp(self):
+        """Pick a place for the saved game, in a folder that is thrown away."""
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.folder = folder.name
@@ -39,10 +40,16 @@ class SaveFileTests(unittest.TestCase):
         self.file = SaveFile(self.path)
 
     def write(self, text):
+        """Write the saved game's file by hand, whatever is in it.
+
+        Args:
+            text: What to put in the file.
+        """
         with open(self.path, "w", encoding="utf-8") as f:
             f.write(text)
 
     def test_what_goes_in_comes_out(self):
+        """A game that is saved is read back the same."""
         self.assertIsNone(self.file.load())              # nothing saved yet
         self.assertTrue(self.file.store(GAME))
         self.assertEqual(self.file.load(), GAME)
@@ -52,6 +59,7 @@ class SaveFileTests(unittest.TestCase):
         self.assertEqual(os.listdir(self.folder), ["saved_game.json"])   # and nothing is left lying about
 
     def test_forgetting(self):
+        """A saved game can be forgotten, and its file goes with it."""
         self.file.clear()                                # fine when there is nothing to forget
         self.file.store(GAME)
         self.file.clear()
@@ -59,6 +67,7 @@ class SaveFileTests(unittest.TestCase):
         self.assertEqual(os.listdir(self.folder), [])
 
     def test_a_damaged_file_is_ignored(self):
+        """A file with anything wrong in it counts as no saved game."""
         good = dict(GAME, version=VERSION, kinds=list(GAME["kinds"]), here=[list(s) for s in GAME["here"]],
                     asked=[list(s) for s in GAME["asked"]])
         self.write(json.dumps(good))
@@ -95,6 +104,7 @@ class SaveFileTests(unittest.TestCase):
         self.assertEqual(self.file.load()["kinds"], ("+", "/"))
 
     def test_a_game_saved_by_an_older_version_is_not_offered(self):
+        """A game saved by an older version counts as no saved game."""
         self.write(json.dumps(OLD_GAME))
         self.assertIsNone(self.file.load())
         self.write(json.dumps(dict(OLD_GAME, dangers={}, fixed=0)))   # even with everything a game has now
@@ -103,6 +113,8 @@ class SaveFileTests(unittest.TestCase):
         self.assertEqual(self.file.load()["land"], 3)                  # (which is all it was missing)
 
     def test_where_the_uh_oh_moments_are_is_remembered(self):
+        """A saved game knows where each Uh-oh! is, and how much is put right.
+        """
         # Every place a game can be saved in a land with an Uh-oh!, and in one
         # without: before it comes, in the middle of it, and once it is put right.
         after = 1
@@ -119,6 +131,7 @@ class SaveFileTests(unittest.TestCase):
         self.assertEqual(list(self.file.load()["dangers"]), [KEYS[0], KEYS[2], KEYS[4]])   # put in the lands' order
 
     def test_stars_earned(self):
+        """The stars are added up from how far the game has got."""
         # One for every puzzle of the lands before, every puzzle solved in this
         # one, and every puzzle that put an Uh-oh! right.
         game = dict(GAME, land=3, solved=1, dangers={}, fixed=0)
@@ -132,18 +145,21 @@ class SaveFileTests(unittest.TestCase):
         self.assertEqual(self.file.load(), best)
 
     def test_no_path_means_no_saving(self):
+        """With nowhere to keep it, a game is not saved."""
         nowhere = SaveFile()
         self.assertFalse(nowhere.store(GAME))
         self.assertIsNone(nowhere.load())
         nowhere.clear()
 
     def test_a_folder_that_cannot_be_written_is_not_a_disaster(self):
+        """A game that cannot be written down is lost without a crash."""
         lost = SaveFile(os.path.join(self.folder, "no", "such", "folder", "saved_game.json"))
         self.assertFalse(lost.store(GAME))               # no crash: the game just carries on
         self.assertIsNone(lost.load())
         lost.clear()
 
     def test_sums_stay_fresh_and_fair_after_carrying_on(self):
+        """Stopping and carrying on brings no repeats and an even mix."""
         # Stop in the middle of every land, save, and carry on with a brand new
         # question maker, as happens when the game is closed and opened again.
         # First with what is ticked to begin with, then with every kind of puzzle.

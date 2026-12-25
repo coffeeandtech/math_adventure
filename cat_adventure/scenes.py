@@ -45,12 +45,23 @@ GREY = (150, 160, 186)                         # for buttons that are not the ma
 RED = (236, 76, 76)
 WARM = (232, 104, 56)                          # for words that say something went a little wrong
 LEAFY = (46, 178, 140)                         # the treehouse's own colour: a leafy green, with a touch of blue
+ENTER = (pygame.K_RETURN, pygame.K_KP_ENTER)   # the big Enter key, and the one on the number pad
+GO_ON = ENTER + (pygame.K_SPACE,)              # the keys that go on, like the main button on the screen
 
 
 def corner_buttons(app, delay):
-    """The two ways in at the top left of the title screen and the map: the
-    dressing-up shop, and under it the treehouse. A star bounces on each
-    while there are stars enough to buy something new there."""
+    """Make the two ways in at the top left of the title screen and the map.
+
+    They are the dressing-up shop, and under it the treehouse. A star bounces on
+    each while there are stars enough to buy something new there.
+
+    Args:
+        app: The game itself (see App in app.py).
+        delay: How long to wait before they pop in, in seconds.
+
+    Returns:
+        Two buttons: the shop's, and the treehouse's.
+    """
     shop = CornerButton("Dress up", PINK, art.clothing_icon("party_hat", 36, 36), 0, delay)
     shop.tempting = app.wardrobe.tempting()
     house = CornerButton("Treehouse", LEAFY, art.icon("treehouse", 36), 1, delay + 0.06)
@@ -59,8 +70,13 @@ def corner_buttons(app, delay):
 
 
 def draw_star_counter(dst, stars, bump=0.0):
-    """The star counter at the top right: how many stars there are to spend.
-    `bump` (from 1 down to 0) makes the star swell for a moment."""
+    """Draw the star counter at the top right.
+
+    Args:
+        dst: The picture to draw on: the game's board.
+        stars: How many stars there are to spend.
+        bump: How much the star swells, from 1 (most) down to 0 (not at all).
+    """
     x = STAR_HOME[0] - 32
     dst.blit(panel(124, 46, WHITE, 23, border=GOLD, bw=3), (x, 10))
     star = art.icon("star", 34)
@@ -77,6 +93,14 @@ class Journey:
     ticked the first time somebody plays."""
 
     def __init__(self, level, kinds=None):
+        """Begin a new adventure.
+
+        Args:
+            level: Which level: "easy", "medium" or "hard" (see DIFFICULTIES in
+                config.py).
+            kinds: The kinds of puzzle it asks (see KINDS in questions.py). Left
+                out, it asks the ones ticked the first time somebody plays.
+        """
         self.level = level
         self.cfg = DIFFICULTIES[level]
         self.kinds = tidy_kinds(kinds) or default_kinds()
@@ -96,26 +120,36 @@ class Journey:
 
     @property
     def finished(self):
+        """Whether every puzzle in the last land is done."""
         return self.land == len(LANDS) - 1 and self.solved >= QUESTIONS_PER_LAND
 
     @property
     def danger_after(self):
-        """How many of this land's puzzles are solved when its Uh-oh! comes,
-        or None if this land has none."""
+        """How many of this land's puzzles are solved when its Uh-oh! comes.
+
+        It is None if this land has none.
+        """
         return self.dangers.get(LANDS[self.land]["key"])
 
     @property
     def in_danger(self):
-        """Has this land's Uh-oh! come, and is it still to be put right?"""
+        """Whether this land's Uh-oh! has come, and is still to be put right."""
         return self.solved == self.danger_after and self.fixed < dangers.PUZZLES
 
     def next_land(self):
+        """Go on to the next land, with none of its puzzles done yet."""
         self.land += 1
         self.solved = 0
         self.fixed = 0
 
     def to_save(self):
-        """What to write down so this game can be carried on another day."""
+        """Gather what to write down so this game can be carried on another day.
+
+        If this land is done, it carries on from the start of the next one.
+
+        Returns:
+            The saved game, as a dictionary (see check in saves.py).
+        """
         land, solved, fixed, memory = self.land, self.solved, self.fixed, self.maker.memory()
         if solved >= QUESTIONS_PER_LAND:    # this land is done: carry on from the next
             land, solved, fixed, memory["here"] = land + 1, 0, 0, []
@@ -124,7 +158,14 @@ class Journey:
 
     @classmethod
     def from_save(cls, game):
-        """The other way round: a journey picked up from a saved game."""
+        """Pick up a journey from a saved game.
+
+        Args:
+            game: The saved game, as a dictionary (see check in saves.py).
+
+        Returns:
+            The Journey, just as far along as it was.
+        """
         j = cls(game["level"], game["kinds"])
         j.land, j.solved, j.first_try = game["land"], game["solved"], game["first_try"]
         j.dangers, j.fixed = dict(game["dangers"]), game["fixed"]
@@ -140,37 +181,89 @@ class Scene:
     typing = False   # True on a screen where letters are typed, so M is a letter there
 
     def __init__(self, app):
+        """Set up what every screen has: a clock, some cats, and timers.
+
+        Args:
+            app: The game itself (see App in app.py).
+        """
         self.app = app
         self.t = 0.0
         self.cats = []
         self._timers = []
 
     def cat(self, kind, x, y, scale, flip=False):
-        """One of the two cats, dressed in whatever it has on today."""
+        """Make one of the two cats, dressed in whatever it has on today.
+
+        Args:
+            kind: Which cat: "pumpkin" or "pepper".
+            x: Where to stand, across the board.
+            y: Where its feet are, down the board.
+            scale: How big it is: 1 is the size it is drawn at.
+            flip: True to turn it round, so that its tail is on the left.
+
+        Returns:
+            The cat (see Cat in actors.py).
+        """
         return Cat(kind, x, y, scale, flip, wearing=self.app.wardrobe.wearing(kind))
 
     def meow(self, cat, volume=0.8):
+        """Make a cat meow, in its own voice.
+
+        Args:
+            cat: The cat that meows.
+            volume: How loud, from 0 to 1.
+        """
         self.app.sounds.play("meow1" if cat.kind == "pumpkin" else "meow2", volume)
 
     def buttons(self):
+        """List the buttons on the screen. This plain screen has none.
+
+        Returns:
+            The buttons.
+        """
         return []
 
     def pressed(self, button):
+        """Do what a button says. This plain screen has none to do anything.
+
+        Args:
+            button: The button that was tapped.
+        """
         pass
 
     def on_key(self, key, char):
+        """Deal with a key that was pressed. This plain screen takes no notice.
+
+        Args:
+            key: Which key it was (one of pygame's K_ numbers).
+            char: What the key types, or "" if it types nothing.
+        """
         pass
 
     def on_escape(self):
-        """Esc was pressed. Return True if this screen deals with it itself
-        (otherwise the pause menu pops up)."""
+        """Deal with Esc, if this screen has its own way to.
+
+        Returns:
+            True if this screen dealt with it itself, or False for the pause
+            menu to pop up.
+        """
         return False
 
     def after(self, delay, action):
-        """Do something a little later."""
+        """Do something a little later.
+
+        Args:
+            delay: How long to wait, in seconds.
+            action: What to do: a function that is called with nothing.
+        """
         self._timers.append([delay, action])
 
     def on_click(self, pos):
+        """Deal with a tap: on a button, or on a cat to make it jump and meow.
+
+        Args:
+            pos: Where it is on the board, as (x, y).
+        """
         for b in self.buttons():
             if b.hit(pos):
                 b.press()
@@ -182,6 +275,14 @@ class Scene:
                 return
 
     def on_move(self, pos):
+        """Light up whatever button the mouse is over.
+
+        Args:
+            pos: Where it is on the board, as (x, y).
+
+        Returns:
+            True if there is something there to tap, otherwise False.
+        """
         hot = False
         for b in self.buttons():
             b.hover = b.hit(pos)
@@ -189,6 +290,11 @@ class Scene:
         return hot
 
     def update(self, dt):
+        """Move everything on a little, and do whatever is due.
+
+        Args:
+            dt: Seconds since the last time.
+        """
         self.t += dt
         for timer in list(self._timers):
             timer[0] -= dt
@@ -201,14 +307,29 @@ class Scene:
             cat.update(dt)
 
     def draw(self, dst):
+        """Draw the screen. This plain screen has nothing to show.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         pass
 
 
 # ======================================================= who is playing
 
 def begin(app, player):
-    """Fade over to the title screen, with this player playing."""
+    """Fade over to the title screen, with somebody playing.
+
+    Args:
+        app: The game itself (see App in app.py).
+        player: Who is playing (see Player in players.py).
+    """
     def title():
+        """Change to this player's game, and build the title screen.
+
+        Returns:
+            The new screen.
+        """
         app.play_as(player)
         return TitleScene(app)
     app.go(title)
@@ -227,6 +348,11 @@ class PickScene(Scene):
     COLORS = (ORANGE, BLUE, PINK, PURPLE)
 
     def __init__(self, app):
+        """Set out the meadow, and a card for everybody who plays.
+
+        Args:
+            app: The game itself (see App in app.py).
+        """
         super().__init__(app)
         self.season = season_now()         # the meadow by the cats' home, as it is outside just now
         self.bg = art.home(self.season)
@@ -242,7 +368,11 @@ class PickScene(Scene):
         self._deal(0.25)
 
     def _deal(self, delay):
-        """Lay out the cards: up to four in a row, in one row or two."""
+        """Lay out the cards: up to four in a row, in one row or two.
+
+        Args:
+            delay: How long to wait before they pop in, in seconds.
+        """
         players = self.app.players
         slots = players.all() + ([] if players.full() else [None])   # None is the "New player" card
         per_row = len(slots) if len(slots) <= 4 else (len(slots) + 1) // 2
@@ -263,15 +393,32 @@ class PickScene(Scene):
                                                  tag=player).appear(delay + 0.07 * i))
 
     def _shown(self):
-        """The cards on the screen. (Nobody new joins while one is being removed.)"""
+        """List the cards on the screen.
+
+        Nobody new can join while a player is being removed.
+
+        Returns:
+            The cards.
+        """
         return self.cards + ([self.new_card] if self.new_card and not self.removing else [])
 
     def buttons(self):
+        """List what there is to tap just now.
+
+        Returns:
+            "Keep" and "Remove" while it is asking about a player, and otherwise
+            the cards.
+        """
         if self.doomed:
             return [self.keep_btn, self.remove_btn]
         return self._shown() + ([self.back_btn] if self.removing else [])
 
     def set_removing(self, on):
+        """Turn the cards red, ready to remove a player, or back again.
+
+        Args:
+            on: True to get ready to remove somebody, or False to stop.
+        """
         self.removing = on and bool(self.cards)
         self.doomed = None
         self.back_btn.appear(0.05)
@@ -279,6 +426,15 @@ class PickScene(Scene):
             card.crossed = self.removing
 
     def pressed(self, button):
+        """Do what a card or a button says.
+
+        A tap on a card lets that player play, or asks for a name if there is
+        none on it yet. While a player is being removed, it asks "Remove...?"
+        first, and only "Remove" there does it.
+
+        Args:
+            button: The button that was tapped.
+        """
         app = self.app
         app.sounds.play("click")
         if button is self.back_btn or button is self.keep_btn:
@@ -302,11 +458,22 @@ class PickScene(Scene):
             begin(app, button.tag)
 
     def on_key(self, key, char):
+        """Let the Delete key begin removing a player, or stop it.
+
+        Args:
+            key: Which key it was (one of pygame's K_ numbers).
+            char: What the key types, or "" if it types nothing.
+        """
         if key == pygame.K_DELETE and not self.doomed:
             self.app.sounds.play("pop")
             self.set_removing(not self.removing)
 
     def on_escape(self):
+        """Stop removing a player, or, if nobody is, leave the game.
+
+        Returns:
+            True: this screen always deals with Esc itself.
+        """
         if self.removing:
             self.set_removing(False)
         else:
@@ -314,6 +481,11 @@ class PickScene(Scene):
         return True
 
     def update(self, dt):
+        """Move everything on a little.
+
+        Args:
+            dt: Seconds since the last time.
+        """
         super().update(dt)
         self.life.update(dt)
         if self.doomed:           # the cards under the question keep still, but finish any wobble
@@ -321,6 +493,11 @@ class PickScene(Scene):
                 card.update(dt)
 
     def draw(self, dst):
+        """Draw the meadow, the cards, and any question about removing one.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         dst.blit(self.bg, (0, 0))
         self.life.draw(dst)
         if self.removing:
@@ -361,6 +538,13 @@ class NameScene(Scene):
     BOX = pygame.Rect(W // 2 - 310, 106, 620, 100)   # where the name is written
 
     def __init__(self, app, player=None):
+        """Set out the letters to tap.
+
+        Args:
+            app: The game itself (see App in app.py).
+            player: The player who gets the name. Left out, somebody new joins
+                in under it.
+        """
         super().__init__(app)
         self.player = player
         self.name = ""
@@ -375,6 +559,16 @@ class NameScene(Scene):
         x0 = (W - self.PER_ROW * kw - (self.PER_ROW - 1) * gap) / 2
 
         def key(i, *args, **kwargs):   # the keys go alphabetically: this is not a typewriter
+            """Make one key. They go alphabetically: this is not a typewriter.
+
+            Args:
+                i: Which key it is, counting from 0.
+                *args: What to pass on to Button (see ui.py).
+                **kwargs: Anything else to pass on to Button (see ui.py).
+
+            Returns:
+                The key.
+            """
             rect = (x0 + i % self.PER_ROW * (kw + gap), 258 + i // self.PER_ROW * (kh + 18), kw, kh)
             return Button(rect, *args, radius=18, **kwargs).appear(0.15 + 0.012 * i)
 
@@ -396,12 +590,23 @@ class NameScene(Scene):
         self.done_btn.look = "normal" if ready else "off"
 
     def buttons(self):
+        """List what there is to tap.
+
+        Returns:
+            The letters, and the buttons under them.
+        """
         return self.keys + [self.rub_btn, self.done_btn] + ([self.back_btn] if self.back_btn else [])
 
     # ------------------------------------------------------- spelling
     def add(self, char):
-        """Another letter for the name, if it is one a name can have and
-        there is room for it. A name starts with a capital."""
+        """Add another letter to the name.
+
+        It has to be one a name can have, and there has to be room for it. A
+        name starts with a capital.
+
+        Args:
+            char: The letter that was tapped or typed.
+        """
         joined = len(char) == 1 and char in " -'" and self.name[-1:].isalnum()   # as in Mary Jane or Jean-Luc
         if len(self.name) >= LONGEST_NAME or not (joined or (len(char) == 1 and char.isalnum())):
             return
@@ -410,12 +615,18 @@ class NameScene(Scene):
         self._refresh()
 
     def rub_out(self):
+        """Take the last letter away again."""
         if self.name:
             self.name = self.name[:-1]
             self.app.sounds.play("pop", 0.5)
             self._refresh()
 
     def done(self):
+        """Take the name as it stands, and let that player play.
+
+        If there is no name yet, or somebody else has it, nothing happens. If it
+        cannot be written down, they can play all the same.
+        """
         name = tidy(self.name)
         if not name or self.taken:
             return
@@ -429,6 +640,11 @@ class NameScene(Scene):
         begin(self.app, player)
 
     def pressed(self, button):
+        """Do what a letter or a button says.
+
+        Args:
+            button: The button that was tapped.
+        """
         if button is self.done_btn:
             self.app.sounds.play("click")
             self.done()
@@ -441,10 +657,16 @@ class NameScene(Scene):
             self.add(button.tag.lower() if self.name[-1:].isalpha() else button.tag)
 
     def on_key(self, key, char):
+        """Type a letter, rub one out, or press "That's me!" with Enter.
+
+        Args:
+            key: Which key it was (one of pygame's K_ numbers).
+            char: What the key types, or "" if it types nothing.
+        """
         if key == pygame.K_BACKSPACE:
             self.rub_btn.press()
             self.rub_out()
-        elif key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+        elif key in ENTER:
             if self.done_btn.enabled:
                 self.done_btn.press()
             self.done()
@@ -452,7 +674,11 @@ class NameScene(Scene):
             self.add(char)
 
     def on_escape(self):
-        """Back to "Who is playing?", or out of the game when nobody plays yet."""
+        """Go back to "Who is playing?", or leave the game if nobody plays yet.
+
+        Returns:
+            True: this screen always deals with Esc itself.
+        """
         if self.back_btn:
             self.app.go(self.app.who)
         else:
@@ -461,10 +687,20 @@ class NameScene(Scene):
 
     # ---------------------------------------------------- every frame
     def update(self, dt):
+        """Move everything on a little.
+
+        Args:
+            dt: Seconds since the last time.
+        """
         super().update(dt)
         self.life.update(dt)
 
     def draw(self, dst):
+        """Draw the meadow, the cats, the name so far, and the letters.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         dst.blit(self.bg, (0, 0))
         self.life.draw(dst)
         for cat in self.cats:
@@ -498,6 +734,11 @@ class TitleScene(Scene):
     PROMPT_Y, TICKS_Y, LEVELS_Y = 483, 505, 577
 
     def __init__(self, app):
+        """Set out the title, and offer a saved game if there is one.
+
+        Args:
+            app: The game itself (see App in app.py).
+        """
         super().__init__(app)
         self.season = season_now()         # the meadow by the cats' home, as it is outside just now
         self.bg = art.home(self.season)
@@ -529,7 +770,11 @@ class TitleScene(Scene):
             self._offer_levels(0.35)
 
     def _offer_saved_game(self, delay):
-        """Two big choices: carry on where we stopped, or begin again."""
+        """Offer two big choices: carry on where we stopped, or begin again.
+
+        Args:
+            delay: How long to wait before they pop in, in seconds.
+        """
         game, stars = self.saved, self.app.wardrobe.stars
         where = "  ·  ".join((DIFFICULTIES[game["level"]]["label"], LANDS[game["land"]]["name"],
                               f"{stars} star{'' if stars == 1 else 's'}"))
@@ -539,7 +784,11 @@ class TitleScene(Scene):
         self._cats_to(self.FEET)
 
     def _offer_levels(self, delay):
-        """A tick box for each kind of puzzle, then the three levels."""
+        """Offer a tick box for each kind of puzzle, and the three levels.
+
+        Args:
+            delay: How long to wait before they pop in, in seconds.
+        """
         h, gap = 52, 14
         for size in (24, 22, 20, 18):   # smaller writing if the names are long (see KIND_NAMES in config.py)
             widths = [Checkbox.snug(SIGNS[k], KIND_NAMES[k], size, h) for k in KINDS]
@@ -565,16 +814,25 @@ class TitleScene(Scene):
         self._cats_to(self.FEET_UP)
 
     def _cats_to(self, feet):
-        """The cats hop up a little to make room for the tick boxes, and back down after."""
+        """Make the cats hop up to make room for the tick boxes, or back down.
+
+        Args:
+            feet: Where their feet should be, down the board.
+        """
         for cat in self.cats:
             if cat.y != feet or cat.busy:
                 cat.walk_to(cat.x, feet, 0.4, hops=1, height=26)
 
     def _tick(self, box):
-        """Tick or untick a kind of puzzle, and remember it straight away (so a
-        trip to the shop, or another player's turn, does not lose it). There
-        must always be something to practise, so the last one ticked stays
-        ticked, and the prompt says why."""
+        """Tick or untick a kind of puzzle, and remember it straight away.
+
+        That way a trip to the shop, or another player's turn, does not lose it.
+        There must always be something to practise, so the last one ticked stays
+        ticked, and the prompt says why.
+
+        Args:
+            box: The tick box that was tapped.
+        """
         if box.ticked and len(self.kinds) == 1:
             box.shake()
             self.nudge = 2.0
@@ -585,10 +843,20 @@ class TitleScene(Scene):
             self.nudge = 0.0
 
     def buttons(self):
+        """List what there is to tap just now.
+
+        Returns:
+            The buttons and the tick boxes.
+        """
         return [b for b in (self.shop_btn, self.treehouse_btn, self.player_btn, self.resume_btn, self.new_btn,
                             self.back_btn) if b] + self.tick_boxes + self.level_btns
 
     def pressed(self, button):
+        """Do what a button or a tick box says.
+
+        Args:
+            button: The button that was tapped.
+        """
         self.app.sounds.play("click")
         if button is self.shop_btn:
             self.app.go(lambda: ShopScene(self.app, back=lambda: TitleScene(self.app)))
@@ -612,16 +880,32 @@ class TitleScene(Scene):
             self.app.go(lambda: StoryScene(self.app))
 
     def on_key(self, key, char):
-        if key in (pygame.K_SPACE, pygame.K_RETURN) and self.resume_btn and self.resume_btn.hit(self.resume_btn.rect.center):
+        """Carry on with the saved game when Enter or the space bar is pressed.
+
+        Args:
+            key: Which key it was (one of pygame's K_ numbers).
+            char: What the key types, or "" if it types nothing.
+        """
+        if key in GO_ON and self.resume_btn and self.resume_btn.hit(self.resume_btn.rect.center):
             self.resume_btn.press()
             self.pressed(self.resume_btn)
 
     def update(self, dt):
+        """Move everything on a little.
+
+        Args:
+            dt: Seconds since the last time.
+        """
         super().update(dt)
         self.life.update(dt)
         self.nudge = max(0.0, self.nudge - dt)
 
     def draw(self, dst):
+        """Draw the meadow, the cats, the title, and the choices.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         dst.blit(self.bg, (0, 0))
         self.life.draw(dst)
         for cat in self.cats:
@@ -652,6 +936,11 @@ class TitleScene(Scene):
 
 class StoryScene(Scene):
     def __init__(self, app):
+        """Get the pages of the story ready, open at the first.
+
+        Args:
+            app: The game itself (see App in app.py).
+        """
         super().__init__(app)
         a, b = CAT_NAMES
         self.pages = [
@@ -669,6 +958,11 @@ class StoryScene(Scene):
         self._turn_to(0)
 
     def _turn_to(self, page):
+        """Turn to a page of the story.
+
+        Args:
+            page: Which page, counting from 0.
+        """
         self.page, self.page_t = page, 0.0
         for cat in self.cats:
             cat.face(self.pages[page][1])
@@ -676,9 +970,19 @@ class StoryScene(Scene):
             self.next_btn.set_label("Let's go!")
 
     def buttons(self):
+        """List what there is to tap.
+
+        Returns:
+            The "Next" button.
+        """
         return [self.next_btn]
 
     def pressed(self, button):
+        """Turn the page, or set off for the map after the last one.
+
+        Args:
+            button: The button that was tapped.
+        """
         self.app.sounds.play("click")
         if self.page + 1 < len(self.pages):
             self._turn_to(self.page + 1)
@@ -687,16 +991,32 @@ class StoryScene(Scene):
             self.app.go(lambda: MapScene(self.app))
 
     def on_key(self, key, char):
-        if key in (pygame.K_SPACE, pygame.K_RETURN, pygame.K_RIGHT):
+        """Turn the page for Enter, the space bar or the right arrow.
+
+        Args:
+            key: Which key it was (one of pygame's K_ numbers).
+            char: What the key types, or "" if it types nothing.
+        """
+        if key in GO_ON or key == pygame.K_RIGHT:
             self.next_btn.press()
             self.pressed(self.next_btn)
 
     def update(self, dt):
+        """Move everything on a little.
+
+        Args:
+            dt: Seconds since the last time.
+        """
         super().update(dt)
         self.life.update(dt)
         self.page_t += dt
 
     def draw(self, dst):
+        """Draw the meadow, the cats, and the page of the story.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         dst.blit(self.bg, (0, 0))
         self.life.draw(dst)
         for cat in self.cats:
@@ -725,6 +1045,13 @@ class StoryScene(Scene):
 
 class MapScene(Scene):
     def __init__(self, app, arriving=False):
+        """Unroll the map, with the cats at the next land.
+
+        Args:
+            app: The game itself (see App in app.py).
+            arriving: True if they have just finished a land, so that they walk
+                over from there.
+        """
         super().__init__(app)
         self.j = app.journey
         self.land = self.j.land
@@ -749,9 +1076,19 @@ class MapScene(Scene):
         self._spark = art.icon("sparkle", 26).copy()
 
     def buttons(self):
+        """List what there is to tap.
+
+        Returns:
+            The buttons.
+        """
         return [self.go_btn, self.shop_btn, self.treehouse_btn]
 
     def pressed(self, button):
+        """Go to the land, the shop or the treehouse.
+
+        Args:
+            button: The button that was tapped.
+        """
         self.app.sounds.play("click")
         if button is self.shop_btn:
             self.app.go(lambda: ShopScene(self.app, back=lambda: MapScene(self.app)))
@@ -761,11 +1098,22 @@ class MapScene(Scene):
             self.app.go(lambda: LandScene(self.app))
 
     def on_key(self, key, char):
-        if key in (pygame.K_SPACE, pygame.K_RETURN) and self.go_btn.hit(self.go_btn.rect.center):
+        """Set off for the land when Enter or the space bar is pressed.
+
+        Args:
+            key: Which key it was (one of pygame's K_ numbers).
+            char: What the key types, or "" if it types nothing.
+        """
+        if key in GO_ON and self.go_btn.hit(self.go_btn.rect.center):
             self.go_btn.press()
             self.pressed(self.go_btn)
 
     def draw(self, dst):
+        """Draw the map: the path, the lands, the treasure and the cats.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         dst.blit(self.bg, (0, 0))
         land = LANDS[self.land]
         draw_text(dst, f"Next stop: {land['name']}!", 50, INK, (W / 2, 96))
@@ -826,6 +1174,14 @@ class LandScene(Scene):
     ROOM = (CARD.w - 40, 96)    # how wide and how high the things to count can be, between the caption and the sum
 
     def __init__(self, app):
+        """Set the land up, with the cats walking in to where they had got to.
+
+        A saved game that is carrying on brings back its Uh-oh! too, if there
+        was one.
+
+        Args:
+            app: The game itself (see App in app.py).
+        """
         super().__init__(app)
         self.j = app.journey
         self.index = self.j.land
@@ -892,13 +1248,23 @@ class LandScene(Scene):
 
     # ---------------------------------------------------- asking a sum
     def _game(self, name):
-        """The game of that name, as played in this land. (There is one of
-        each at most, so a game can keep things from one sum to the next.)"""
+        """Fetch a game, as it is played in this land.
+
+        There is one of each at most, so a game can keep things from one sum to
+        the next.
+
+        Args:
+            name: Which game (see GAMES in games.py).
+
+        Returns:
+            The game.
+        """
         if name not in self._games:
             self._games[name] = GAMES[name](self)
         return self._games[name]
 
     def ask(self):
+        """Put the next puzzle on the card."""
         self.q = q = self.j.maker.make(self.index)
         self.phase = "ask"
         self.fixing = self.j.in_danger
@@ -921,25 +1287,53 @@ class LandScene(Scene):
             cat.face("open")
 
     def _set_caption(self, words):
+        """Change the words at the top of the card, sized to fit.
+
+        Args:
+            words: The new words.
+        """
         self.caption = words
         self.caption_size = fit_size(words, (28, 26, 24, 22, 20), self.CARD.w - 60)
 
     def _sum_widths(self, size):
-        """How wide each part of the big sum is at a given text size. The
-        part the player has to find gets room for whatever may stand there."""
+        """Measure each part of the big sum.
+
+        The part the player has to find gets room for whatever may stand there.
+
+        Args:
+            size: The size of the writing.
+
+        Returns:
+            How wide each part is, from left to right.
+        """
         slot = max(text_width(s, size) for s in self.game.slot_fits())
         return [slot if s is None else text_width(s, size) for s in self.game.sum()]
 
     def _sum_width(self, size):
+        """Measure the whole of the big sum, with the spaces in it.
+
+        Args:
+            size: The size of the writing.
+
+        Returns:
+            How wide it is.
+        """
         widths = self._sum_widths(size)
         return sum(widths) + (len(widths) - 1) * round(size * SUM_GAP)
 
     def _lay_out_dots(self):
-        """Work out where the things to count go, measured from the middle of
-        the counting area: pictures in rows of five (or ten), or Montessori
-        beads once the numbers are too big for pictures. Comparing gets two
-        piles side by side, like adding, but with no "+" between them.
-        Times and sharing get equal groups (see _lay_out_groups)."""
+        """Work out where the things to count go on the card.
+
+        They are pictures in rows of five (or ten), or Montessori beads once the
+        numbers are too big for pictures. Comparing gets two piles side by side,
+        like adding, but with no "+" between them. Times and sharing get equal
+        groups (see _lay_out_groups).
+
+        What it finds is kept in `dots`: the things to count ("cells"), the
+        tinted boxes they stand in ("boxes"), how big the pictures are ("size"),
+        and where a "+" goes ("plus_x", or None for no "+"). Everything is
+        measured from the middle of the counting area.
+        """
         q = self.q
         if q.op in ("*", "/"):
             self.dots = self._lay_out_groups()
@@ -984,14 +1378,22 @@ class LandScene(Scene):
         self.dots = dict(size=size, cells=cells, boxes=boxes, plus_x=plus_x)
 
     def _lay_out_groups(self):
-        """Times and sharing: equal groups, each in a box of its own. 3 × 4 is
-        3 groups of 4, and 12 ÷ 3 is 12 shared out into 3 groups: 3 groups of
-        4 again. Pictures if there are no more than MOST_PICTURES altogether,
-        otherwise a pile of beads for each group (so 3 × 7 is three white
-        7-bars, as with the bead bars in class). When there are too many
-        groups to fit side by side, there is just one pile instead, of the
-        answer: everything, for times, or one group, for sharing. That pile
-        is beads, unless it is small enough for pictures (as it may be in sharing)."""
+        """Work out where equal groups go, for times and sharing.
+
+        Each group has a box of its own. 3 × 4 is 3 groups of 4, and 12 ÷ 3 is
+        12 shared out into 3 groups: 3 groups of 4 again. They are pictures if
+        there are no more than MOST_PICTURES altogether, otherwise a pile of
+        beads for each group (so 3 × 7 is three white 7-bars, as with the bead
+        bars in class).
+
+        When there are too many groups to fit side by side, there is just one
+        pile instead, of the answer: everything, for times, or one group, for
+        sharing. That pile is beads, unless it is small enough for pictures (as
+        it may be in sharing).
+
+        Returns:
+            Where everything goes (see _lay_out_dots).
+        """
         q = self.q
         groups, each = (q.a, q.b) if q.op == "*" else (q.b, q.answer)
         if groups * each <= MOST_PICTURES:
@@ -1005,10 +1407,19 @@ class LandScene(Scene):
         return dots
 
     def _lay_out_pictures(self, groups, each):
-        """Equal groups of pictures, as big as will fit. A group is one row if
-        there is room (of ten at most), or else two or three rows, as even as
-        can be; the groups stand side by side, or in two lines when there are
-        a great many."""
+        """Work out where equal groups of pictures go, as big as will fit.
+
+        A group is one row if there is room (of ten at most), or else two or
+        three rows, as even as can be. The groups stand side by side, or in two
+        lines when there are a great many.
+
+        Args:
+            groups: How many groups there are.
+            each: How many pictures there are in each.
+
+        Returns:
+            Where everything goes (see _lay_out_dots).
+        """
         room_w, room_h = self.ROOM
         # Every way of setting them out, best first: bigger pictures, then one
         # line of groups, then fewer rows in a group. The first that fits wins.
@@ -1035,17 +1446,26 @@ class LandScene(Scene):
         return dict(size=size, cells=cells, boxes=boxes, plus_x=None)
 
     def _lay_out_beads(self, piles, gap=60, snug=False):
-        """The same job with Montessori beads, for numbers too big for
-        pictures: golden hundred squares, golden ten bars, and one bar for
-        the ones, coloured by how many beads it has (47 is four ten bars and
-        a white 7-bar). Each group is a list of (number, crossed out?) and
-        gets its own tinted box; each number is laid out in turn, so 50 - 23
-        shows 27 and then the ghost of 23. `gap` is the space between boxes
-        (room for a "+", unless it is said otherwise). The bars of ones stand
-        on the same floor as the tens. With `snug`, boxes of nothing but ones
-        are only as tall as the tallest bar, rather than as tall as a ten.
-        In the cells, a piece of beads is given by what it is worth: 100, 10,
-        or 1 to 9 for a bar of ones."""
+        """Work out where Montessori beads go, for bigger numbers.
+
+        There are golden hundred squares, golden ten bars, and one bar for the
+        ones, coloured by how many beads it has (47 is four ten bars and a white
+        7-bar). The bars of ones stand on the same floor as the tens.
+
+        In the cells, a piece of beads is given by what it is worth: 100, 10, or
+        1 to 9 for a bar of ones.
+
+        Args:
+            piles: What goes in each tinted box: a list of (number, crossed
+                out?). Each number is laid out in turn, so 50 - 23 shows 27 and
+                then the ghost of 23.
+            gap: The space between boxes. Left out, there is room for a "+".
+            snug: True to make boxes of nothing but ones only as tall as the
+                tallest bar, rather than as tall as a ten.
+
+        Returns:
+            Where everything goes (see _lay_out_dots).
+        """
         bead = art.BLOCK
         most = max(number for group in piles for number, _ in group)
         tall = (most if snug and most < 10 else 10) * bead   # where the floor is
@@ -1077,7 +1497,16 @@ class LandScene(Scene):
         return dict(size=0, cells=cells, boxes=boxes, plus_x=plus_x)
 
     def _count_image(self, kind, crossed, group):
-        """One thing to count, or its faded twin once it has been taken away."""
+        """Fetch the picture of one thing to count.
+
+        Args:
+            kind: "pic" for a picture, or what a piece of beads is worth.
+            crossed: True if it has been taken away, which makes it pale.
+            group: Which box it is in. The second of two piles faces the first.
+
+        Returns:
+            The picture.
+        """
         if kind != "pic":
             return art.beads(kind, gone=crossed)
         size = self.dots["size"]
@@ -1091,6 +1520,7 @@ class LandScene(Scene):
         return img
 
     def show_hint(self):
+        """Bring out the things to count, if they are not out already."""
         if not self.hint_on:
             self.hint_on, self.hint_t = True, 0.0
             if self.hint_btn:
@@ -1098,6 +1528,11 @@ class LandScene(Scene):
 
     # -------------------------------------------------------- answering
     def buttons(self):
+        """List what there is to tap just now.
+
+        Returns:
+            The game's own buttons, then "Hint" and "Next" if they are there.
+        """
         out = list(self.game.buttons())
         if self.hint_btn:
             out.append(self.hint_btn)
@@ -1106,6 +1541,11 @@ class LandScene(Scene):
         return out
 
     def pressed(self, button):
+        """Give a hint, go on to the map, or pass the tap on to the game.
+
+        Args:
+            button: The button that was tapped.
+        """
         if button is self.hint_btn:
             self.app.sounds.play("pop")
             self.show_hint()
@@ -1117,11 +1557,19 @@ class LandScene(Scene):
             self.pick(button)
 
     def on_key(self, key, char):
+        """Type an answer, or press Enter or the space bar.
+
+        Only digits count, or the signs when comparing.
+
+        Args:
+            key: Which key it was (one of pygame's K_ numbers).
+            char: What the key types, or "" if it types nothing.
+        """
         if char and char in self.game.KEYS and self.phase == "ask":   # digits, or the signs when comparing
             self.typed += char
             self.typed_t = 0.8
             self._check_typed(final=False)
-        elif key in (pygame.K_SPACE, pygame.K_RETURN):
+        elif key in GO_ON:
             if self.next_btn and self.next_btn.hit(self.next_btn.rect.center):
                 self.next_btn.press()
                 self.pressed(self.next_btn)
@@ -1129,22 +1577,41 @@ class LandScene(Scene):
                 self.game.enter()
 
     def _check_typed(self, final):
-        """Typing a number (or a sign, when comparing) works as well as
-        clicking. What it does is up to the game; `final` says the player has
-        stopped typing."""
+        """Try what has been typed so far as the answer.
+
+        Typing a number (or a sign, when comparing) works as well as clicking.
+        What it does is up to the game.
+
+        Args:
+            final: True if the player has stopped typing.
+        """
         if self.game.typed(self.typed, final):
             self.typed = ""
 
     def pick(self, button):
-        """Something of the game's was tapped."""
+        """Pass a tap on to the game, if there is a puzzle to answer.
+
+        A tap ends any typing, so the next digit typed begins a new number.
+        Enter counts as a tap on "Done".
+
+        Args:
+            button: What was tapped.
+        """
         if self.phase == "ask" and button.enabled:
+            self.typed = ""
             self.game.pressed(button)
 
     def wrong(self, button=None, switch_off=True):
-        """Not the answer. Nothing is lost: the thing that was tapped shakes
-        and is switched off (unless the game says not), and out come the
-        things to count. With no `button` (a typed number that is on none of
-        them), there is nothing to shake or switch off."""
+        """Say gently that this is not the answer.
+
+        Nothing is lost: the thing that was tapped shakes and is switched off,
+        and out come the things to count.
+
+        Args:
+            button: What was tapped, or None if there is nothing to shake or
+                switch off (a typed number that is on none of them).
+            switch_off: False to leave it switched on, if the game says so.
+        """
         self.tries += 1
         if button is not None:
             button.shake()
@@ -1158,7 +1625,14 @@ class LandScene(Scene):
             cat.face("think", 1.3)
 
     def right(self, button):
-        """The answer! `button` is what was tapped to give it."""
+        """Celebrate the right answer.
+
+        It earns a star, the game is saved, and the cats hop on a stone. If the
+        puzzle helps to put an Uh-oh! right, that moves on a step instead.
+
+        Args:
+            button: What was tapped to give the answer.
+        """
         j, sounds = self.j, self.app.sounds
         j.stars += 1
         self.app.wardrobe.earn(1)   # a star to spend in the dressing-up shop
@@ -1201,9 +1675,11 @@ class LandScene(Scene):
         self.after(1.8, self._finish if self.solved >= QUESTIONS_PER_LAND else self._next)
 
     def _next(self):
-        """The next puzzle (after a right answer, or as the land begins); or,
-        if the cats have just come to the stone where it waits, this land's
-        Uh-oh!."""
+        """Go on to the next puzzle, or to this land's Uh-oh! if it is time.
+
+        This happens after a right answer, and as the land begins. The Uh-oh!
+        comes when the cats have just got to the stone where it waits.
+        """
         if self.j.in_danger and self.danger is None:
             self._uh_oh()
         else:
@@ -1213,10 +1689,12 @@ class LandScene(Scene):
     SHOUT = 2.0   # how long "Uh-oh!" or "Hooray!" stays up, in seconds
 
     def _uh_oh(self):
-        """Something gets in the cats' way (see dangers.py and uh_oh.py). It
-        waits for them to land from their hop, then arrives with a gentle
+        """Let something get in the cats' way (see dangers.py and uh_oh.py).
+
+        It waits for them to land from their hop, then arrives with a gentle
         "uh-oh"; the cats look surprised, and a banner says what it is. Then
-        come the puzzles that put it right."""
+        come the puzzles that put it right.
+        """
         if any(cat.busy for cat in self.cats):
             self.after(0.1, self._uh_oh)
             return
@@ -1230,7 +1708,10 @@ class LandScene(Scene):
         self.after(self.SHOUT + 0.2, self._ask_when_ready)
 
     def _hooray(self):
-        """The Uh-oh! is put right: a happy ending, then the land carries on."""
+        """Give the Uh-oh! its happy ending: it is put right.
+
+        Then the land carries on.
+        """
         self.phase = "hooray"
         self.danger.put_right()
         self.shout, self.shout_t = ("Hooray!", self.danger.words.cheer), 0.0
@@ -1248,14 +1729,20 @@ class LandScene(Scene):
         self.after(self.danger.END + 0.2, self._ask_when_ready)
 
     def _ask_when_ready(self):
-        """The next puzzle, as soon as the Uh-oh! has finished arriving, or
-        finished its happy ending."""
+        """Ask the next puzzle, as soon as the Uh-oh! lets us.
+
+        It may still be arriving, or in the middle of its happy ending.
+        """
         if self.danger.busy:
             self.after(0.1, self._ask_when_ready)
         else:
             self.ask()
 
     def _finish(self):
+        """Celebrate the end of the land.
+
+        In the last land the cats go straight on to the treasure.
+        """
         self.phase = "done"
         self.done_t = self.card_t = 0.0
         self.game.clear()
@@ -1279,6 +1766,11 @@ class LandScene(Scene):
 
     # ------------------------------------------------------ every frame
     def update(self, dt):
+        """Move everything on a little.
+
+        Args:
+            dt: Seconds since the last time.
+        """
         super().update(dt)
         self.life.update(dt)
         self.bits.update(dt)
@@ -1306,6 +1798,11 @@ class LandScene(Scene):
                 self.app.sounds.play("star", 0.7)
 
     def draw(self, dst):
+        """Draw the land, the cats, the puzzle, and any celebration.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         dst.blit(self.bg, (0, 0))
         self.life.draw(dst)
         stone = art.stone(self.key)
@@ -1333,6 +1830,11 @@ class LandScene(Scene):
         self._draw_shout(dst)
 
     def _draw_goal(self, dst):
+        """Draw what is at the end of the path: a flag, or the treasure.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         gx, gy = art.GOAL
         if not self.last:
             dst.blit(art.flag(self.accent), (gx - 16, gy - 128))
@@ -1346,9 +1848,15 @@ class LandScene(Scene):
             dst.blit(self._spark, self._spark.get_rect(center=(gx + dx, gy + dy)))
 
     def _draw_hud(self, dst):
-        """Top left, the land's name and a paw for each puzzle solved here.
+        """Draw how far the cats have got, at the top left, and the stars.
+
+        Usually that is the land's name and a paw for each puzzle solved here.
         While an Uh-oh! waits to be put right, what puts it right takes their
-        place, with a mark for each of its puzzles that fills as it is solved."""
+        place, with a mark for each of its puzzles that fills as it is solved.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         if self.danger and self.danger.on:
             words, n, marks = self.danger.words.goal, dangers.PUZZLES, self.danger.steps
             ww = text_width(words, 24)
@@ -1370,6 +1878,11 @@ class LandScene(Scene):
         draw_star_counter(dst, self.shown_stars, self.star_bump / 0.25)
 
     def _draw_card(self, dst):
+        """Draw the card with the puzzle on it, sliding in from above.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         slide = (1 - ease_out_back(self.card_t / 0.4)) * -70
         x, y = self.CARD.x, self.CARD.y + slide
         cx = self.CARD.centerx
@@ -1383,6 +1896,13 @@ class LandScene(Scene):
         self._draw_sum(dst, cx, y + 208)
 
     def _draw_dots(self, dst, cx, cy):
+        """Draw the things to count, popping out one after another.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+            cx: The middle of the counting area, across.
+            cy: The middle of the counting area, down.
+        """
         d, q = self.dots, self.q
         size = d["size"]
         tints = BOX_TINTS[q.op]
@@ -1406,6 +1926,13 @@ class LandScene(Scene):
                 dst.blit(mark, mark.get_rect(center=(round(cx + x), round(cy + y))))
 
     def _draw_sum(self, dst, cx, cy):
+        """Draw the big sum.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+            cx: Its middle, across.
+            cy: Its middle, down.
+        """
         game, size = self.game, self.sum_size
         gap = round(size * SUM_GAP)
         widths = self._sum_widths(size)
@@ -1421,6 +1948,11 @@ class LandScene(Scene):
             x += w + gap
 
     def _draw_done(self, dst):
+        """Draw the card that says "Hooray!" at the end of a land.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         slide = (1 - ease_out_back(self.card_t / 0.4)) * -70
         y = self.CARD.y + slide
         cx = self.CARD.centerx
@@ -1437,6 +1969,11 @@ class LandScene(Scene):
                 dst.blit(star, star.get_rect(center=(round(cx + (i - (n - 1) / 2) * 72), round(y + 196))))
 
     def _draw_flying(self, dst):
+        """Draw the stars on their way up to the counter.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         for star in self.flying:
             if star["t"] < 0:
                 continue
@@ -1447,6 +1984,11 @@ class LandScene(Scene):
             dst.blit(img, img.get_rect(center=(round(x), round(y))))
 
     def _draw_praise(self, dst):
+        """Draw the words of praise for a right answer.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         age = self.praise_t
         if 0 < age < 1.45:
             draw_text(dst, self.praise, 78, self.praise_color, (W / 2, 396),
@@ -1454,6 +1996,11 @@ class LandScene(Scene):
                       angle=math.sin(age * 9) * 3, alpha=round(255 * clamp((1.45 - age) / 0.25)))
 
     def _draw_banner(self, dst):
+        """Draw the land's name in big letters, as the land begins.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         if self.t >= 2.0:
             return
         alpha = round(255 * clamp((2.0 - self.t) / 0.35))
@@ -1463,8 +2010,14 @@ class LandScene(Scene):
                   zoom=ease_out_back(self.t / 0.4), alpha=alpha)
 
     def _draw_shout(self, dst):
-        """"Uh-oh!" when one comes, and "Hooray!" when it is put right, in a
-        banner like the land's name, with a few words about it underneath."""
+        """Draw "Uh-oh!" when one comes, and "Hooray!" when it is put right.
+
+        It is a banner like the land's name, with a few words about it
+        underneath.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         if not self.shout or self.shout_t >= self.SHOUT:
             return
         big, words = self.shout
@@ -1480,6 +2033,11 @@ class LandScene(Scene):
 
 class FinaleScene(Scene):
     def __init__(self, app):
+        """Set out the treasure, the happy cats, and the music.
+
+        Args:
+            app: The game itself (see App in app.py).
+        """
         super().__init__(app)
         self.j = app.journey
         self.bg = art.background("night")
@@ -1497,14 +2055,29 @@ class FinaleScene(Scene):
         self.after(1.5, lambda: app.sounds.play("meow2", 0.8))
 
     def buttons(self):
+        """List what there is to tap.
+
+        Returns:
+            The "Play again" button.
+        """
         return [self.again]
 
     def pressed(self, button):
+        """Go back to the title screen, to play again.
+
+        Args:
+            button: The button that was tapped.
+        """
         self.app.sounds.play("click")
         self.app.journey = None
         self.app.go(lambda: TitleScene(self.app))
 
     def update(self, dt):
+        """Move everything on a little, and keep the confetti falling.
+
+        Args:
+            dt: Seconds since the last time.
+        """
         super().update(dt)
         self.life.update(dt)
         self.bits.update(dt)
@@ -1516,6 +2089,11 @@ class FinaleScene(Scene):
                           gravity=30, spin=random.uniform(-300, 300))
 
     def draw(self, dst):
+        """Draw the treasure, the cats, the confetti, and how the player did.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         dst.blit(self.bg, (0, 0))
         self.life.draw(dst)
         cx, cy = W / 2, 392 + math.sin(self.t * 1.8) * 8
@@ -1561,6 +2139,16 @@ class Shopping(Scene):
     CARD = pygame.Rect(0, 0, 0, 0)
 
     def __init__(self, app, back, store, names):
+        """Set up what the shop and the treehouse share.
+
+        Args:
+            app: The game itself (see App in app.py).
+            back: What builds the screen to go back to afterwards.
+            store: What sells the things and keeps them once they are bought:
+                the wardrobe, or the treehouse.
+            names: What each thing is called: {thing: (its name, where it
+                goes)}.
+        """
         super().__init__(app)
         self.back = back                       # builds the screen to go back to afterwards
         self.store = store
@@ -1578,11 +2166,21 @@ class Shopping(Scene):
 
     @property
     def trying(self):
-        """What is being tried: the thing that was tapped, unless it is ours already."""
+        """What is being tried, or None.
+
+        It is the thing that was tapped, unless that is ours already.
+        """
         return None if self.picked in self.store.owned else self.picked
 
     def state(self, name):
-        """How the tile of a thing looks (see ItemTile)."""
+        """Decide how the tile of a thing looks (see ItemTile in ui.py).
+
+        Args:
+            name: The thing on the tile.
+
+        Returns:
+            "price", "dear", "trying", "owned" or "on".
+        """
         if name in self.store.owned:
             return "on" if self.in_use(name) else "owned"
         if name == self.trying:
@@ -1590,7 +2188,11 @@ class Shopping(Scene):
         return "dear" if self.store.short(name) else "price"
 
     def offer_to_buy(self):
-        """"Buy it!" on the card, while what is being tried is something the stars would pay for."""
+        """Show "Buy it!" on the card, or take it away.
+
+        It is there while what is being tried is something the stars would pay
+        for.
+        """
         trying = self.trying
         if trying is None or self.store.short(trying):
             if self.buy_btn:
@@ -1601,9 +2203,19 @@ class Shopping(Scene):
 
     # ------------------------------------------------------- choosing
     def buttons(self):
+        """List what there is to tap just now.
+
+        Returns:
+            The buttons and the tiles.
+        """
         return [self.done_btn] + self.tiles + ([self.buy_btn] if self.buy_btn else [])
 
     def pressed(self, button):
+        """Leave, buy what is being tried, or try what is on a tile.
+
+        Args:
+            button: The button that was tapped.
+        """
         if button is self.done_btn:
             self.app.sounds.play("click")
             self.leave()
@@ -1613,14 +2225,27 @@ class Shopping(Scene):
             self.pick(button.tag)
 
     def on_escape(self):
+        """Leave, just as "Done" does.
+
+        Returns:
+            True: this screen always deals with Esc itself.
+        """
         self.leave()
         return True
 
     def leave(self):
+        """Go back to the screen we came from."""
         self.app.go(self.back)
 
     def pick(self, name):
-        """A tile was tapped."""
+        """Try what is on a tile, because it was tapped.
+
+        A second tap puts it back. If it is ours already, it is put to use, or
+        no longer used.
+
+        Args:
+            name: The thing on the tile.
+        """
         if name in self.store.owned:           # ours already: use it, or stop using it
             self.picked = name
             self.use(name)
@@ -1633,13 +2258,24 @@ class Shopping(Scene):
         self._refresh()
 
     def pay(self, price, to):
-        """The stars fly out of the counter, one after another, to pay for something at `to`."""
+        """Send stars flying out of the counter, one by one, to pay.
+
+        Args:
+            price: How many stars.
+            to: Where they fly to on the board, as (x, y).
+        """
         self.owing += price
         self.pay_gap, self.pay_due = min(0.07, 0.6 / max(1, self.owing)), 0.0
         self.pay_to = to
 
     def cheer(self, at):
-        """Hooray, it is ours: a happy chime, happy cats, and a burst of stars and hearts at `at`."""
+        """Celebrate, because something is ours now.
+
+        There is a happy chime, happy cats, and a burst of stars and hearts.
+
+        Args:
+            at: Where they burst on the board, as (x, y).
+        """
         self.app.sounds.play("correct")
         for cat in self.cats:
             cat.face("happy", 2.2)
@@ -1648,6 +2284,11 @@ class Shopping(Scene):
 
     # ---------------------------------------------------- every frame
     def update(self, dt):
+        """Move everything on a little, and send off the next star to pay.
+
+        Args:
+            dt: Seconds since the last time.
+        """
         super().update(dt)
         self.bits.update(dt)
         self.star_bump = max(0.0, self.star_bump - dt)
@@ -1664,10 +2305,16 @@ class Shopping(Scene):
         self.flying = [star for star in self.flying if star["t"] < 0.55]
 
     def draw_card(self, dst, prompt):
-        """The words on the card: `prompt` until something is tapped. Then
-        its name and its price, and how many more stars it needs (or, under
-        "Buy it!", the stars that will be left); or, if it is ours, that it
-        is ours to keep."""
+        """Draw the words on the card.
+
+        Once something is tapped, that is its name and its price, and how many
+        more stars it needs (or, under "Buy it!", the stars that will be left).
+        If it is ours, the card says that it is ours to keep.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+            prompt: What the card says until something is tapped.
+        """
         store, name, card = self.store, self.picked, self.CARD
         cx, y = card.centerx, card.y
         if name is None:
@@ -1696,7 +2343,11 @@ class Shopping(Scene):
                       SMALL_PRINT, (cx, y + 141))
 
     def draw_counter(self, dst):
-        """The star counter, and the stars on their way out of it."""
+        """Draw the star counter, and the stars on their way out of it.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         draw_star_counter(dst, self.app.wardrobe.stars + self.owing, self.star_bump / 0.2)
         for star in self.flying:
             u = ease_in_out(star["t"] / 0.55)
@@ -1717,6 +2368,12 @@ class ShopScene(Shopping):
     TAB_COLORS = {"pumpkin": ORANGE, "pepper": (112, 128, 172)}
 
     def __init__(self, app, back):
+        """Set out the shelves, with both cats waiting to dress up.
+
+        Args:
+            app: The game itself (see App in app.py).
+            back: What builds the screen to go back to afterwards.
+        """
         super().__init__(app, back, app.wardrobe, ITEMS)
         self.wardrobe = app.wardrobe
         self.bg = art.background("shop")
@@ -1745,9 +2402,19 @@ class ShopScene(Shopping):
 
     # ------------------------------------------------------- choosing
     def buttons(self):
+        """List what there is to tap just now.
+
+        Returns:
+            The buttons, the tiles, and the cats' names.
+        """
         return super().buttons() + self.tabs
 
     def pressed(self, button):
+        """Choose a cat by its name, or do what any other button says.
+
+        Args:
+            button: The button that was tapped.
+        """
         if button in self.tabs:
             self.app.sounds.play("click")
             self.choose(button.tag)
@@ -1757,6 +2424,13 @@ class ShopScene(Shopping):
             super().pressed(button)
 
     def on_click(self, pos):
+        """Deal with a tap. A tap on a cat chooses it, too.
+
+        It still jumps and meows.
+
+        Args:
+            pos: Where it is on the board, as (x, y).
+        """
         if not any(b.hit(pos) for b in self.buttons()):
             for cat in self.cats:              # tapping a cat chooses it (and it still jumps and meows)
                 if cat.hit(pos):
@@ -1764,16 +2438,32 @@ class ShopScene(Shopping):
         super().on_click(pos)
 
     def choose(self, cat):
-        """Pick which cat to dress."""
+        """Pick which cat to dress.
+
+        Args:
+            cat: The cat to dress.
+        """
         if cat is not self.who:
             self.who = cat
             self._refresh()
 
     def in_use(self, name):
+        """Check whether the cat being dressed is wearing something.
+
+        Args:
+            name: The clothes to look for.
+
+        Returns:
+            True if it is, otherwise False.
+        """
         return self.wardrobe.is_on(self.who.kind, name)
 
     def use(self, name):
-        """Something of ours: put it on, or take it off again."""
+        """Put something of ours on the cat, or take it off again.
+
+        Args:
+            name: The clothes.
+        """
         w, who = self.wardrobe, self.who
         if w.is_on(who.kind, name):
             w.take_off(who.kind, name)
@@ -1782,9 +2472,14 @@ class ShopScene(Shopping):
             who.face("happy", 1.0)
 
     def wow(self):
+        """Make the cat being dressed look amazed at what it is trying on."""
         self.who.face("wow", 0.9)
 
     def buy(self):
+        """Buy what is being tried on, and put it on for good.
+
+        If there are too few stars, nothing happens.
+        """
         name, who = self.trying, self.who
         if name is None or not self.wardrobe.buy(name):
             return
@@ -1797,6 +2492,11 @@ class ShopScene(Shopping):
 
     # ---------------------------------------------------- every frame
     def draw(self, dst):
+        """Draw the shop, the cats, the shelves and the card.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         dst.blit(self.bg, (0, 0))
         dst.blit(self._light, self._light.get_rect(center=(round(self.who.x), 310)))
         dst.blit(self._pool, self._pool.get_rect(center=(round(self.who.x), 452)))
@@ -1846,6 +2546,12 @@ class TreehouseScene(Shopping):
     FED = TROT_HOME + TROT_TIME + 0.05
 
     def __init__(self, app, back):
+        """Set out the treehouse, with the cats on their rug.
+
+        Args:
+            app: The game itself (see App in app.py).
+            back: What builds the screen to go back to afterwards.
+        """
         super().__init__(app, back, app.treehouse, THINGS)
         self.treehouse = app.treehouse
         (px, py), (qx, qy) = art.CAT_SEATS
@@ -1875,15 +2581,27 @@ class TreehouseScene(Shopping):
 
     @property
     def tray_open(self):
+        """Whether the tray is out, with the things for a spot in it."""
         return self.spot is not None
 
     def things(self):
-        """What is in the treehouse just now, as it is drawn: with whatever
-        is being tried, in place of what is really there."""
+        """List what is in the treehouse just now, as it is drawn.
+
+        That is with whatever is being tried, in place of what is really there.
+
+        Returns:
+            The names of the things, from the back to the front.
+        """
         return self.treehouse.things(self.trying)
 
     def empty(self):
-        """The spots with nothing in them just now. Each shows a sparkle."""
+        """List the spots with nothing in them just now.
+
+        Each shows a sparkle.
+
+        Returns:
+            The spots (see SPOTS in treehouse.py).
+        """
         filled = {THINGS[key][1] for key in self.things()}
         return [spot for spot in SPOTS if spot not in filled]
 
@@ -1895,9 +2613,12 @@ class TreehouseScene(Shopping):
         self.offer_food()
 
     def offer_food(self):
-        """The Feed button: there while the treehouse really has bowls in it
-        (bought and in place, not just being tried) and the tray is put away.
-        It cannot be pressed while the cats are being fed."""
+        """Show the Feed button, or take it away.
+
+        It is there while the treehouse really has bowls in it (bought and in
+        place, not just being tried) and the tray is put away. It cannot be
+        pressed while the cats are being fed.
+        """
         if "bowls" not in self.treehouse.placed or self.tray_open:
             if self.feed_btn:
                 self.feed_btn.vanish()
@@ -1910,7 +2631,17 @@ class TreehouseScene(Shopping):
         self.feed_btn.look = "normal" if ready else "off"
 
     def spot_at(self, pos):
-        """The spot at a place on the board, or None. (The spots in front come first.)"""
+        """Find the spot at a place on the board.
+
+        The spots in front come first.
+
+        Args:
+            pos: Where it is on the board, as (x, y).
+
+        Returns:
+            The spot (see SPOTS in treehouse.py), or None if there is none
+            there.
+        """
         for spot in reversed(SPOTS):
             if self.areas[spot].collidepoint(pos):
                 return spot
@@ -1918,9 +2649,19 @@ class TreehouseScene(Shopping):
 
     # ------------------------------------------------------- choosing
     def buttons(self):
+        """List what there is to tap just now.
+
+        Returns:
+            The buttons and the tiles.
+        """
         return super().buttons() + ([self.feed_btn] if self.feed_btn else [])
 
     def pressed(self, button):
+        """Feed the cats, or do what any other button says.
+
+        Args:
+            button: The button that was tapped.
+        """
         if button is self.feed_btn:
             self.app.sounds.play("click")
             self.feed()
@@ -1928,6 +2669,13 @@ class TreehouseScene(Shopping):
             super().pressed(button)
 
     def on_click(self, pos):
+        """Deal with a tap: on a button, a cat, or a spot in the treehouse.
+
+        A tap on the spot already chosen, or on none at all, puts the tray away.
+
+        Args:
+            pos: Where it is on the board, as (x, y).
+        """
         if any(b.hit(pos) for b in self.buttons()) or any(cat.hit(pos) for cat in self.cats):
             super().on_click(pos)              # a button, or a cat to jump and meow
         elif self.tray_open and self.TRAY.collidepoint(pos):
@@ -1940,13 +2688,26 @@ class TreehouseScene(Shopping):
                 self.choose(spot)
 
     def on_move(self, pos):
+        """Light up whatever button the mouse is over.
+
+        Args:
+            pos: Where it is on the board, as (x, y).
+
+        Returns:
+            True if there is something there to tap, a spot included, otherwise
+            False.
+        """
         hot = super().on_move(pos)
         if self.tray_open and self.TRAY.collidepoint(pos):
             return hot
         return hot or self.spot_at(pos) is not None
 
     def on_escape(self):
-        """Esc puts the tray away, if it is out; otherwise it leaves."""
+        """Put the tray away, if it is out; otherwise leave.
+
+        Returns:
+            True: this screen always deals with Esc itself.
+        """
         if self.tray_open:
             self.close()
         else:
@@ -1954,7 +2715,13 @@ class TreehouseScene(Shopping):
         return True
 
     def choose(self, spot):
-        """Bring up the tray of things for a spot. Anything being tried goes back."""
+        """Bring up the tray of things for a spot.
+
+        Anything being tried goes back.
+
+        Args:
+            spot: The spot (see SPOTS in treehouse.py).
+        """
         delay = 0.04 if self.tray > 0.9 else 0.16   # (if the tray is coming up, the tiles wait for it)
         self.spot, self.picked = spot, None
         self.tiles = [ItemTile((self.TRAY.x + 14 + i * (self.TILE_W + self.TILE_GAP), self.TRAY.y + 10,
@@ -1974,10 +2741,22 @@ class TreehouseScene(Shopping):
             self._refresh()
 
     def in_use(self, key):
+        """Check whether something is in its spot.
+
+        Args:
+            key: The thing to look for.
+
+        Returns:
+            True if it is, otherwise False.
+        """
         return self.treehouse.is_in(key)
 
     def use(self, key):
-        """Something of ours: put it in its spot, or take it out again."""
+        """Put something of ours in its spot, or take it out again.
+
+        Args:
+            key: The thing.
+        """
         if self.treehouse.is_in(key):
             self.treehouse.take_out(key)
         else:
@@ -1986,10 +2765,15 @@ class TreehouseScene(Shopping):
                 cat.face("happy", 1.0)
 
     def wow(self):
+        """Make both cats look amazed at what is being tried."""
         for cat in self.cats:
             cat.face("wow", 0.9)
 
     def buy(self):
+        """Buy what is being tried, and leave it in its spot for good.
+
+        If there are too few stars, nothing happens.
+        """
         key = self.trying
         if key is None or not self.treehouse.buy(key):
             return
@@ -2005,8 +2789,11 @@ class TreehouseScene(Shopping):
     KIBBLE_FALL = 0.3                          # how long a piece of kibble takes to tumble into the bowl
 
     def feed(self):
-        """Feeding time! It goes on by itself in _mealtime(), as the times
-        at the top (POUR to FED) say."""
+        """Begin feeding time!
+
+        It goes on by itself in _mealtime(), as the times at the top (POUR to
+        FED) say.
+        """
         if self.meal is not None or "bowls" not in self.treehouse.placed:
             return
         self.meal = 0.0
@@ -2016,22 +2803,48 @@ class TreehouseScene(Shopping):
         self.offer_food()
 
     def _poof(self, at):
-        """A puff of sparkles, as the bag or the jug comes or goes."""
+        """Send out a puff of sparkles, as the bag or the jug comes or goes.
+
+        Args:
+            at: Where it is on the board, as (x, y).
+        """
         self.bits.burst(*at, [art.icon("sparkle", 22), art.icon("sparkle", 16)], n=7, speed=(60, 170),
                         life=(0.3, 0.55))
 
     def _kibble_out(self, i):
-        """When piece i of the kibble comes out of the bag: one after another, all
-        in the bowl by the end of the pouring."""
+        """Work out when a piece of kibble comes out of the bag.
+
+        They come one after another, all in the bowl by the end of the pouring.
+
+        Args:
+            i: Which piece, counting from 0.
+
+        Returns:
+            The moment, in seconds after Feed was pressed.
+        """
         start, end = self.POUR
         return start + (end - self.KIBBLE_FALL - start) * i / (art.KIBBLE - 1)
 
     def _mealtime(self, dt):
-        """Feeding time moves on by dt seconds."""
+        """Move feeding time on, doing whatever is due.
+
+        If the bowls are taken out, the cats go straight back to the rug.
+
+        Args:
+            dt: Seconds since the last time.
+        """
         before = self.meal
         now = self.meal = before + dt
 
         def at(moment):   # has that moment just come?
+            """Check whether a moment has just come.
+
+            Args:
+                moment: The moment, in seconds after Feed was pressed.
+
+            Returns:
+                True if it came since the last time, otherwise False.
+            """
             return before < moment <= now
 
         if now < self.TROT_HOME and not any(THINGS[key][1] == "bowls" for key in self.things()):
@@ -2074,8 +2887,11 @@ class TreehouseScene(Shopping):
         self.offer_food()
 
     def _fill(self):
-        """How full the bowls are just now: they fill as the kibble lands and
-        the water pours, and empty as the cats eat and drink."""
+        """Work out how full the bowls are just now.
+
+        They fill as the kibble lands and the water pours, and empty as the cats
+        eat and drink.
+        """
         t = self.meal
         if t is None or t >= self.TROT_HOME:
             self.food, self.water = 0, 0.0
@@ -2088,19 +2904,25 @@ class TreehouseScene(Shopping):
             self.food, self.water = math.ceil(art.KIBBLE * left), left
 
     def _purr(self):
-        """All gone! Happy cats: hearts float up, and they purr."""
+        """Make the cats happy that it is all gone: hearts float up, and a purr.
+        """
         self.app.sounds.play("purr", 0.9)
         for c, cat in enumerate(self.cats):
             cat.face("happy", 1.1)
             for i in range(4):
                 def heart(cat=cat):
+                    """Send one heart floating up from a cat.
+
+                    Args:
+                        cat: The cat it comes from.
+                    """
                     self.bits.add(art.icon("heart", random.choice((20, 26))), cat.x + random.uniform(-40, 40),
                                   cat.y - 195 * cat.scale, random.uniform(-22, 22), random.uniform(-95, -65),
                                   random.uniform(0.9, 1.3), gravity=-20)
                 self.after(0.12 * (2 * i + c), heart)
 
     def _trot_home(self):
-        """Back to the rug, each cat to its own place."""
+        """Send the cats back to the rug, each to its own place."""
         for cat, (x, y, _) in zip(self.cats, self.seats):
             cat.eating = 0.0
             if cat.busy or (cat.x, cat.y) != (x, y):
@@ -2108,9 +2930,13 @@ class TreehouseScene(Shopping):
                 cat.walk_to(x, y, self.TROT_TIME, hops=3)
 
     def _pourer(self):
-        """How the bag and the jug look at this moment of feeding time:
-        (how big, how far over they are turned, from 0 to 1), or None while
-        they are not there."""
+        """Work out how the bag and the jug look at this moment.
+
+        Returns:
+            How big they are, and how far over they are turned (each from 0 to
+            1, and a little more as they pop up), or None while they are not
+            there.
+        """
         t = self.meal
         if t is None or t >= 1.27:
             return None
@@ -2123,6 +2949,11 @@ class TreehouseScene(Shopping):
 
     # ---------------------------------------------------- every frame
     def update(self, dt):
+        """Move everything on a little: feeding time, the tray, and the season.
+
+        Args:
+            dt: Seconds since the last time.
+        """
         super().update(dt)
         if self.meal is not None:
             self._mealtime(dt)
@@ -2135,6 +2966,11 @@ class TreehouseScene(Shopping):
         self.life.update(dt)
 
     def draw(self, dst):
+        """Draw the treehouse, everything in it, the cats, and the tray.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         things = self.things()
         walls = next((key for key in things if THINGS[key][1] == "walls"), None)
         dst.blit(art.treehouse(walls, self.season), (0, 0))
@@ -2173,8 +3009,14 @@ class TreehouseScene(Shopping):
         dst.blit(self.badge, self.badge_rect)
 
     def _draw_bowls(self, dst, key):
-        """The bowls, and the kibble and water in them (which sit down inside,
-        under the near edge of each bowl's rim)."""
+        """Draw the bowls, and the kibble and water in them.
+
+        They sit down inside, under the near edge of each bowl's rim.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+            key: The name of the bowls (see THINGS in treehouse.py).
+        """
         img, at = art.thing(key)
         dst.blit(img, at)
         if self.food or self.water > 0:
@@ -2188,8 +3030,13 @@ class TreehouseScene(Shopping):
             dst.blit(img, at)
 
     def _draw_pourers(self, dst):
-        """At feeding time, the bag tipping kibble into the food bowl, and the
-        jug pouring water into the water bowl."""
+        """Draw the bag tipping out kibble, and the jug pouring water.
+
+        They are only there at feeding time.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         look = self._pourer()
         if look is None:
             return
@@ -2221,6 +3068,16 @@ class TreehouseScene(Shopping):
                 dst.blit(drop, (wx + 8 + (i - 1) * 9 * hop - 2, wy - 4 - 7 * hop - 2))
 
     def _draw_glow(self, dst, x, y, size, color, strength):
+        """Draw the soft light round a lamp.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+            x: Its middle, across the board.
+            y: Its middle, down the board.
+            size: How big it is across.
+            color: The colour of the light.
+            strength: How bright it is just now, from 0 to 1.
+        """
         img = self._glows.get((size, color))
         if img is None:
             img = self._glows[(size, color)] = art.glow(size, color).copy()
@@ -2228,7 +3085,11 @@ class TreehouseScene(Shopping):
         dst.blit(img, img.get_rect(center=(x, y)))
 
     def _draw_ring(self, dst):
-        """A soft glow round the spot that is chosen, gently pulsing."""
+        """Draw a soft glow round the spot that is chosen, gently pulsing.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         rect = self.areas[self.spot].inflate(16, 16)
         img = self._ring.get(self.spot)
         if img is None:
@@ -2237,7 +3098,15 @@ class TreehouseScene(Shopping):
         dst.blit(img, rect)
 
     def _draw_sparkle(self, dst, spot, i):
-        """The sparkle bubble on a spot with nothing in it: it pops up, then gently pulses."""
+        """Draw the sparkle bubble on a spot with nothing in it.
+
+        It pops up, then gently pulses.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+            spot: The spot (see SPOTS in treehouse.py).
+            i: Which spot it is, counting from 0. They pop up one after another.
+        """
         age = self.t - 0.25 - 0.07 * i
         if age <= 0:
             return
@@ -2248,8 +3117,13 @@ class TreehouseScene(Shopping):
         dst.blit(img, img.get_rect(center=art.SPOT_AREAS[spot][1]))
 
     def _draw_tray(self, dst):
-        """The tray along the bottom, with the tiles for the chosen spot and
-        its card; or, while it is put away, a few words saying what to do."""
+        """Draw the tray along the bottom, with its tiles and its card.
+
+        While it is put away, a few words say what to do instead.
+
+        Args:
+            dst: The picture to draw on: the game's board.
+        """
         if self.tray < 1:
             words = "Tap a sparkle to make your treehouse cosy!" if self.empty() else "Tap anything to change it!"
             draw_text(dst, words, 30, INK, (W / 2, 668), outline=WHITE, ow=3, alpha=round(255 * (1 - self.tray)))

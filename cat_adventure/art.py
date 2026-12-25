@@ -48,6 +48,14 @@ MOUTH = (232, 92, 108)
 
 
 def _paint_eye(p, x, y, expr):
+    """Draw one of a cat's eyes.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        y: Its middle, down.
+        expr: The cat's face: "open", "blink", "happy", "think" or "wow".
+    """
     if expr == "blink":
         p.stroke(EYE, qbezier((x - 9, y + 1), (x, y + 7.5), (x + 9, y + 1)), 3.2)
     elif expr == "happy":
@@ -63,10 +71,25 @@ def _paint_eye(p, x, y, expr):
 
 
 def _paint_body(p, coat, expr):
+    """Draw a cat, all but its tail.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        coat: The cat's colours (one of COATS).
+        expr: The cat's face: "open", "blink", "happy", "think" or "wow".
+    """
     fur, dark, light, paws = coat["fur"], coat["dark"], coat["light"], coat["paws"]
     o = LINE
 
     def X(dx):
+        """Measure across from the middle of the cat.
+
+        Args:
+            dx: How far to the right of the middle. Less than 0 is to the left.
+
+        Returns:
+            Where that is on the cat's grid.
+        """
         return CAT_CX + dx
 
     # back feet, peeking out on either side
@@ -142,7 +165,22 @@ def _paint_body(p, coat, expr):
 
 
 def _paint_tail(p, coat, sway):
+    """Draw a cat's tail.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        coat: The cat's colours (one of COATS).
+        sway: How far it has swayed, from -1 (one way) to 1 (the other).
+    """
     def X(dx):
+        """Measure across from the middle of the cat.
+
+        Args:
+            dx: How far to the right of the middle. Less than 0 is to the left.
+
+        Returns:
+            Where that is on the cat's grid.
+        """
         return CAT_CX + dx
 
     pts = bezier((X(26), 200), (X(84), 212), (X(100), 170 + 5 * sway),
@@ -160,7 +198,17 @@ def _paint_tail(p, coat, sway):
 
 @lru_cache(maxsize=None)
 def cat_body(kind, expr, scale, flip=False):
-    """expr is one of: open, blink, happy, think, wow."""
+    """Make a picture of a cat, all but its tail, kept for reuse.
+
+    Args:
+        kind: Which cat: "pumpkin" or "pepper".
+        expr: The cat's face: "open", "blink", "happy", "think" or "wow".
+        scale: How many times bigger to make it.
+        flip: True to turn it round, left to right.
+
+    Returns:
+        The picture.
+    """
     p = Pen(CAT_W, CAT_H, scale=scale, edge=OUT)
     _paint_body(p, COATS[kind], expr)
     img = p.finish()
@@ -169,6 +217,17 @@ def cat_body(kind, expr, scale, flip=False):
 
 @lru_cache(maxsize=None)
 def cat_tail(kind, step, scale, flip=False):
+    """Make a picture of a cat's tail, kept for reuse.
+
+    Args:
+        kind: Which cat: "pumpkin" or "pepper".
+        step: How far it has swayed, from -TAIL_STEPS to TAIL_STEPS.
+        scale: How many times bigger to make it.
+        flip: True to turn it round, left to right.
+
+    Returns:
+        The picture.
+    """
     p = Pen(TAIL_BOX[2], TAIL_BOX[3], scale=scale, origin=TAIL_BOX[:2], edge=OUT)
     _paint_tail(p, COATS[kind], step / TAIL_STEPS)
     img = p.finish()
@@ -176,8 +235,22 @@ def cat_tail(kind, step, scale, flip=False):
 
 
 def draw_cat(dst, kind, expr, tail_step, x, y, scale, flip=False, sx=1.0, sy=1.0, wearing=()):
-    """Draw a cat with its feet at (x, y), dressed in `wearing` (names of
-    clothes, see below). sx/sy squash or stretch it."""
+    """Draw a cat, dressed, with its feet at a spot.
+
+    Args:
+        dst: The picture to draw on.
+        kind: Which cat: "pumpkin" or "pepper".
+        expr: The cat's face: "open", "blink", "happy", "think" or "wow".
+        tail_step: How far its tail has swayed, from -TAIL_STEPS to TAIL_STEPS.
+        x: Where its feet are, across.
+        y: Where its feet are, down.
+        scale: How many times bigger to make it.
+        flip: True to turn it round, left to right.
+        sx: How many times wider to stretch it. Less than 1 squeezes it.
+        sy: How many times taller to stretch it. Less than 1 squashes it.
+        wearing: The names of the clothes it has on (see _CLOTHES), from the
+            back to the front.
+    """
     # Each part is a picture and the box it fills on the cat's grid, back to front.
     parts = [(clothing(name, 0, scale, flip), _clothing_box(name, 0)) for name in wearing if _CLOTHES[name][0]]
     parts.append((cat_tail(kind, tail_step, scale, flip), TAIL_BOX))
@@ -195,7 +268,11 @@ def draw_cat(dst, kind, expr, tail_step, x, y, scale, flip=False, sx=1.0, sy=1.0
 
 
 def app_icon():
-    """A cat face for the window's title bar."""
+    """Make the cat face for the window's title bar.
+
+    Returns:
+        The picture.
+    """
     img = pygame.Surface((64, 64), pygame.SRCALPHA)
     img.blit(cat_body("pumpkin", "open", 0.44), (-14, -4))
     return img
@@ -214,37 +291,103 @@ FUR = (255, 250, 240)
 
 
 def _shape(p, color, pts, round=2.0):
-    """A filled shape with the cartoon outline round it."""
+    """Fill a shape, with the cartoon outline round it.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        color: Its colour.
+        pts: The corners, in order, each as (x, y).
+        round: How round the corners are.
+    """
     p.poly(OUT, pts, round=round + TRIM)
     p.poly(color, pts, round=round)
 
 
 def _ball(p, color, c, r):
+    """Draw a ball, with the cartoon outline round it.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        color: Its colour.
+        c: Its middle, as (x, y).
+        r: How far it is from the middle to the edge.
+    """
     p.circle(OUT, c, r + TRIM)
     p.circle(color, c, r)
 
 
 def _cord(p, color, pts, width, line=TRIM):
-    """A thick line with the outline round it."""
+    """Draw a thick line, with the cartoon outline round it.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        color: Its colour.
+        pts: The points it goes through, in order, each as (x, y).
+        width: How thick it is.
+        line: How thick the outline is.
+    """
     p.stroke(OUT, pts, width + 2 * line)
     p.stroke(color, pts, width)
 
 
 def _oval(cx, cy, rx, ry, start, end, n=12):
-    """Points along part of an oval. Angles in degrees: 0 is right, 90 is down."""
+    """Find points along part of an oval.
+
+    Angles are in degrees: 0 is right, 90 is down.
+
+    Args:
+        cx: The middle of the oval, across.
+        cy: The middle of the oval, down.
+        rx: Half its width.
+        ry: Half its height.
+        start: The angle to start from.
+        end: The angle to end at.
+        n: How many steps to split it into.
+
+    Returns:
+        The points, in order, each as (x, y): one more than `n`.
+    """
     return [(cx + rx * math.cos(math.radians(lerp(start, end, i / n))),
              cy + ry * math.sin(math.radians(lerp(start, end, i / n)))) for i in range(n + 1)]
 
 
 def _between(a, b, t):
+    """Find the point part of the way from one point to another.
+
+    Args:
+        a: The first point, as (x, y).
+        b: The second point, as (x, y).
+        t: How far along, from 0 (at the first) to 1 (at the second).
+
+    Returns:
+        The point in between, as (x, y).
+    """
     return (lerp(a[0], b[0], t), lerp(a[1], b[1], t))
 
 
 def _bow_shape(p, c, tilt, w, h, cloth):
-    """Two loops and a knot, centred on c and turned by `tilt` degrees."""
+    """Draw a bow: two loops and a knot.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        c: Its middle, as (x, y).
+        tilt: How far it is tilted, in degrees.
+        w: How far each loop reaches out from the middle.
+        h: Half the height of a loop.
+        cloth: Its colour.
+    """
     ca, sa = math.cos(math.radians(tilt)), math.sin(math.radians(tilt))
 
     def at(dx, dy):
+        """Find a spot on the bow, tilted as the bow is.
+
+        Args:
+            dx: How far across from the middle.
+            dy: How far down from the middle.
+
+        Returns:
+            The spot, as (x, y).
+        """
         return (c[0] + dx * ca - dy * sa, c[1] + dx * sa + dy * ca)
 
     for s in (-1, 1):
@@ -257,6 +400,11 @@ def _bow_shape(p, c, tilt, w, h, cloth):
 # ---- on the head
 
 def _party_hat(p):
+    """Draw the party hat: blue with spots, and a pompom on top.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x = CAT_CX
     rim = qbezier((x - 29, 37), (x, 52), (x + 29, 37), n=8)
     _shape(p, (92, 154, 246), [(x + 4, -32)] + rim[::-1], 3)
@@ -269,10 +417,20 @@ def _party_hat(p):
 
 
 def _bow(p):
+    """Draw the pink bow, worn beside one ear.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     _bow_shape(p, (CAT_CX + 35, 40), -24, 26, 12.5, (255, 120, 168))
 
 
 def _top_hat(p):
+    """Draw the top hat, with a red band.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x = CAT_CX
     felt, shine = (64, 62, 92), (104, 104, 142)
     _shape(p, felt, [(x - 25, -26), (x + 25, -26), (x + 22, 33), (x - 22, 33)], 2.5)
@@ -284,6 +442,11 @@ def _top_hat(p):
 
 
 def _crown(p):
+    """Draw the golden crown, with its jewels.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x = CAT_CX
     rim = qbezier((x - 30, 36), (x, 50), (x + 30, 36), n=8)
     _shape(p, GOLD, rim + [(x + 35, 6), (x + 17, 20), (x, -4), (x - 17, 20), (x - 35, 6)], 2.5)
@@ -300,7 +463,14 @@ def _crown(p):
 # ---- on the nose (the eyes are 27 either side of the middle, at 91 down)
 
 def _frames(p, color):
-    """What all glasses share: a bridge over the nose and an arm to each ear."""
+    """Draw what all glasses share.
+
+    That is a bridge over the nose, and an arm to each ear.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        color: The colour of the frames.
+    """
     x = CAT_CX
     for s in (-1, 1):
         _cord(p, color, [(x + 43 * s, 86), (x + 63 * s, 80)], 3.2, 1.5)
@@ -308,12 +478,25 @@ def _frames(p, color):
 
 
 def _lens(p, glass, rim, edge):
-    """A see-through lens with a rim round it. `edge` is its outline."""
+    """Draw a see-through lens with a rim round it.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        glass: The colour of the glass. Its fourth number says how see-through
+            it is.
+        rim: The colour of the rim.
+        edge: The outline of the lens: points in order, each as (x, y).
+    """
     p.poly(glass, edge)
     _cord(p, rim, edge + edge[:1], 3.4, 1.5)
 
 
 def _round_glasses(p):
+    """Draw the round red glasses.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     rim = (232, 72, 72)
     _frames(p, rim)
     for s in (-1, 1):
@@ -323,6 +506,11 @@ def _round_glasses(p):
 
 
 def _sunglasses(p):
+    """Draw the sunglasses.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     dark = (46, 50, 84)
     _frames(p, dark)
     for s in (-1, 1):
@@ -333,6 +521,11 @@ def _sunglasses(p):
 
 
 def _heart_glasses(p):
+    """Draw the pink glasses with heart-shaped lenses.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     rim = (238, 70, 130)
     _frames(p, rim)
     for s in (-1, 1):
@@ -345,6 +538,11 @@ def _heart_glasses(p):
 
 
 def _star_glasses(p):
+    """Draw the golden glasses with star-shaped lenses.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     rim = (240, 150, 30)
     _frames(p, rim)
     for s in (-1, 1):
@@ -356,17 +554,39 @@ def _star_glasses(p):
 # ---- round the neck (these all hide the bell)
 
 def _neck_band(rx, cy, ry, n=12):
-    """The outline of something wrapped round the neck. Its top edge runs
-    along the chin and its bottom edge is part of an oval a little lower.
-    Returns (top, bottom): two rows of points, each from left to right."""
+    """Find the outline of something wrapped round the neck.
+
+    Its top edge runs along the chin, and its bottom edge is part of an oval a
+    little lower.
+
+    Args:
+        rx: Half the width of that oval.
+        cy: The middle of that oval, down.
+        ry: Half the height of that oval.
+        n: How many steps to split each edge into.
+
+    Returns:
+        The top edge and the bottom edge: two rows of points, each from left to
+        right.
+    """
     return _oval(*CHIN, 138, 42, n), _oval(CAT_CX, cy, rx, ry, 165, 15, n)
 
 
 def _bow_tie(p):
+    """Draw the purple bow tie.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     _bow_shape(p, (CAT_CX, 156), 0, 33, 14, (150, 110, 240))
 
 
 def _scarf(p):
+    """Draw the green and cream striped scarf, with one end hanging down.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x = CAT_CX
     wool, stripe = (64, 172, 120), (255, 244, 214)
     end = [(x + 12, 160), (x + 33, 156), (x + 39, 189), (x + 20, 193)]   # the end that hangs down
@@ -383,6 +603,16 @@ def _scarf(p):
 
 
 def _blossom(p, x, y, s, color, turn):
+    """Draw a flower with five round petals and a golden middle.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        y: Its middle, down.
+        s: How big to draw it: 1 is its usual size.
+        color: The colour of the petals.
+        turn: How far round it is turned, in degrees.
+    """
     petals = [(x + 5 * s * math.cos(math.radians(turn + i * 72)),
                y + 5 * s * math.sin(math.radians(turn + i * 72))) for i in range(5)]
     for c in petals:
@@ -393,6 +623,11 @@ def _blossom(p, x, y, s, color, turn):
 
 
 def _garland(p):
+    """Draw the flower garland, with a big flower in the middle.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x = CAT_CX
     _cord(p, (98, 186, 96), _oval(x, 128, 47, 23, 164, 16, n=16), 6)
     spots = _oval(x, 128, 47, 23, 160, 20, n=6)
@@ -404,6 +639,11 @@ def _garland(p):
 
 
 def _medal(p):
+    """Draw the gold medal on its blue ribbon.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x = CAT_CX
     _shape(p, (70, 130, 236), [(x - 19, 144), (x + 19, 144), (x, 171)], 2)
     for s in (-1, 1):
@@ -416,6 +656,11 @@ def _medal(p):
 # ---- on the back (drawn behind the cat, so only the edges show)
 
 def _balloon(p):
+    """Draw the red balloon, on a string held behind the cat.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x, red = CAT_CX, (240, 84, 96)
     c = (x + 100, 14)
     p.stroke(OUT, bezier((c[0], c[1] + 34), (x + 102, 96), (x + 84, 128), (x + 30, 158), n=20), 2.2)
@@ -426,6 +671,12 @@ def _balloon(p):
 
 
 def _cape_cloth(p, color):
+    """Draw the cloth that the cape and the cloak are both made from.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        color: Its colour.
+    """
     x = CAT_CX
     half = [(36, 132), (60, 150), (76, 178), (86, 203), (64, 208), (42, 204), (21, 208), (0, 204)]
     _shape(p, color, [(x + dx, y) for dx, y in half] + [(x - dx, y) for dx, y in half[-2::-1]], 3)
@@ -434,10 +685,20 @@ def _cape_cloth(p, color):
 
 
 def _cape(p):
+    """Draw the red cape.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     _cape_cloth(p, (232, 64, 78))
 
 
 def _wings(p):
+    """Draw the fairy wings.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x = CAT_CX
     top, low = (255, 150, 200), (186, 150, 255)
     for line in (TRIM, 0):
@@ -451,6 +712,11 @@ def _wings(p):
 
 
 def _cloak_back(p):
+    """Draw the part of the royal cloak that goes behind the cat.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x = CAT_CX
     _cape_cloth(p, (140, 92, 216))
     for s in (-1, 1):   # a fur edge down each side
@@ -462,6 +728,11 @@ def _cloak_back(p):
 
 
 def _cloak_front(p):
+    """Draw the royal cloak's fur collar, which goes in front of the cat.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x = CAT_CX
     top, low = _neck_band(52, 136, 25)
     _shape(p, FUR, top + low[::-1], 2)
@@ -485,9 +756,18 @@ _CLOTHES = {   # name: (the part behind the cat, the part in front), with None f
 
 @lru_cache(maxsize=None)
 def _clothing_box(name, front):
-    """The room one part of a piece of clothing takes up on the cat's grid,
-    as (x, y, w, h). Found by drawing it on a big sheet and seeing where the
-    paint went, so nothing is ever cut off."""
+    """Find the room one part of a piece of clothing takes up.
+
+    It is found by drawing it on a big sheet and seeing where the paint went, so
+    nothing is ever cut off.
+
+    Args:
+        name: The name of the clothes (see _CLOTHES).
+        front: Which part: 0 is behind the cat, and 1 is in front.
+
+    Returns:
+        The room it takes up on the cat's grid, as (x, y, width, height).
+    """
     x0, y0 = -70, -90
     p = Pen(370, 340, origin=(x0, y0), ss=1)
     _CLOTHES[name][front](p)
@@ -497,7 +777,17 @@ def _clothing_box(name, front):
 
 @lru_cache(maxsize=None)
 def clothing(name, front, scale, flip=False):
-    """One part (0 = behind the cat, 1 = in front) of something a cat is wearing."""
+    """Make a picture of one part of some clothes, kept for reuse.
+
+    Args:
+        name: The name of the clothes (see _CLOTHES).
+        front: Which part: 0 is behind the cat, and 1 is in front.
+        scale: How many times bigger to make it.
+        flip: True to turn it round, left to right.
+
+    Returns:
+        The picture.
+    """
     x, y, w, h = _clothing_box(name, front)
     p = Pen(w, h, scale=scale, origin=(x, y), edge=OUT)
     _CLOTHES[name][front](p)
@@ -507,7 +797,16 @@ def clothing(name, front, scale, flip=False):
 
 @lru_cache(maxsize=None)
 def clothing_icon(name, w, h):
-    """A picture of a whole piece of clothing for the shop, to fit in w x h."""
+    """Make a picture of a whole piece of clothing, for the shop.
+
+    Args:
+        name: The name of the clothes (see _CLOTHES).
+        w: How wide it can be, in pixels.
+        h: How high it can be, in pixels.
+
+    Returns:
+        The picture, as big as will fit.
+    """
     boxes = [_clothing_box(name, part) for part in (0, 1) if _CLOTHES[name][part]]
     x0, y0 = min(b[0] for b in boxes), min(b[1] for b in boxes)
     x1, y1 = max(b[0] + b[2] for b in boxes), max(b[1] + b[3] for b in boxes)
@@ -523,6 +822,11 @@ def clothing_icon(name, w, h):
 # ================================================================ icons
 
 def _butterfly(p):
+    """Draw a butterfly, on the 48 x 48 grid that all the icons share.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     top, low = (255, 132, 188), (176, 136, 255)
     for outline in (True, False):
         e = 1.7 if outline else 0
@@ -537,6 +841,11 @@ def _butterfly(p):
 
 
 def _acorn(p):
+    """Draw an acorn.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     nut, cap = (224, 170, 98), (150, 98, 54)
     tip = [(19, 39.5), (29, 39.5), (24, 45.5)]
     p.poly(OUT, tip, round=1.7)
@@ -551,6 +860,11 @@ def _acorn(p):
 
 
 def _fish(p):
+    """Draw an orange fish.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     body, fin = (255, 152, 66), (238, 108, 40)
     tail = [(13, 24), (3.5, 13.5), (3.5, 34.5)]
     top = [(20, 15), (32, 14.5), (25, 7.5)]
@@ -568,6 +882,11 @@ def _fish(p):
 
 
 def _snowman(p):
+    """Draw a little snowman, with a hat and a scarf.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     edge = (86, 108, 150)
     p.circle(edge, (24, 34), 13.5)
     p.circle(edge, (24, 17.5), 10.1)
@@ -586,6 +905,14 @@ def _snowman(p):
 
 
 def _star(p, fill=(255, 212, 59), edge=(212, 136, 20), shine=(255, 242, 170)):
+    """Draw a star.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        fill: The colour of the star.
+        edge: The colour of its outline.
+        shine: The colour of the spot of light on it.
+    """
     pts = star_points(24, 25.5, 18.5, 9)
     p.poly(edge, pts, round=3.4)
     p.poly(fill, pts, round=1.2)
@@ -593,16 +920,32 @@ def _star(p, fill=(255, 212, 59), edge=(212, 136, 20), shine=(255, 242, 170)):
 
 
 def _star_gray(p):
+    """Draw a grey star, for something that is not to be had yet.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     _star(p, (226, 230, 238), (176, 184, 200), (242, 244, 250))
 
 
 def _paw(p, color):
+    """Draw a paw print.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        color: Its colour.
+    """
     p.ellipse(color, (24, 31.5), 12, 10)
     for x, y, tilt in ((9.5, 20.5, -25), (18.5, 11.5, -8), (29.5, 11.5, 8), (38.5, 20.5, 25)):
         p.ellipse(color, (x, y), 4.8, 6.3, angle=tilt)
 
 
 def _bulb(p):
+    """Draw a light bulb, for the Hint button.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     glass = (255, 222, 90)
     p.circle(OUT, (24, 19), 14.6)
     p.rrect(OUT, (17.4, 27, 13.2, 15.6), 3.4)
@@ -614,6 +957,12 @@ def _bulb(p):
 
 
 def _speaker(p, on):
+    """Draw a loudspeaker, for the sound button.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        on: True to show it making a sound, or False for a cross beside it.
+    """
     p.poly(WHITE, [(8, 19.5), (16, 19.5), (26, 10.5), (26, 37.5), (16, 28.5), (8, 28.5)], round=1.5)
     if on:
         p.stroke(WHITE, arc_points(26, 24, 8.5, -48, 48), 3.2)
@@ -624,10 +973,20 @@ def _speaker(p, on):
 
 
 def _sparkle(p):
+    """Draw a twinkle with four points.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     p.poly((255, 250, 205), star_points(24, 24, 21, 5.5, n=4), round=1)
 
 
 def _heart(p):
+    """Draw a pink heart.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     c = (255, 110, 150)
     p.circle(c, (15.5, 18), 10.5)
     p.circle(c, (32.5, 18), 10.5)
@@ -636,24 +995,42 @@ def _heart(p):
 
 
 def _cross(p):
+    """Draw a red cross.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     for color, w in ((WHITE, 11), ((236, 76, 76), 6.4)):
         p.stroke(color, [(11, 11), (37, 37)], w)
         p.stroke(color, [(37, 11), (11, 37)], w)
 
 
 def _tick(p):
+    """Draw a green tick.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     for color, w in ((WHITE, 12), ((58, 176, 98), 7)):
         p.stroke(color, [(10, 25), (20, 35), (38, 13)], w)
 
 
 def _rub_out(p):
-    """An arrow pointing back: the key that rubs out a letter."""
+    """Draw an arrow pointing back: the key that rubs out a letter.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     p.stroke(WHITE, [(38, 24), (12, 24)], 5.5)
     p.stroke(WHITE, [(22, 13), (11, 24), (22, 35)], 5.5)
 
 
 def _treehouse_icon(p):
-    """A little house up a tree: the way in to the cats' treehouse."""
+    """Draw a little house up a tree: the way in to the cats' treehouse.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     leaves, light, bark, wood, roof = (110, 196, 98), (156, 222, 128), (150, 104, 66), (240, 196, 132), (226, 92, 72)
     for c, r in (((13, 15), 10.5), ((35, 15), 10.5), ((24, 9), 11.5)):
         p.circle(OUT, c, r + 1.8)
@@ -674,6 +1051,11 @@ def _treehouse_icon(p):
 
 
 def _map(p):
+    """Draw a treasure map.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     paper = (250, 232, 188)
     p.rrect(OUT, (4.4, 8.4, 39.2, 31.2), 4.6)
     p.rrect(paper, (6, 10, 36, 28), 3)
@@ -711,7 +1093,16 @@ _ICONS = {
 
 @lru_cache(maxsize=None)
 def icon(name, size, flip=False):
-    """A small square picture, `size` pixels across."""
+    """Make a small square picture, kept for reuse.
+
+    Args:
+        name: Which picture (see _ICONS).
+        size: How big it is across, in pixels.
+        flip: True to turn it round, left to right.
+
+    Returns:
+        The picture.
+    """
     painter, edge = _ICONS[name]
     p = Pen(48, 48, scale=size / 48, edge=edge)
     painter(p)
@@ -721,7 +1112,14 @@ def icon(name, size, flip=False):
 
 @lru_cache(maxsize=None)
 def yarn_ball(size):
-    """The treasure: a golden ball of yarn."""
+    """Make a picture of the treasure: a golden ball of yarn.
+
+    Args:
+        size: How big it is across, in pixels.
+
+    Returns:
+        The picture.
+    """
     fill, dark, light = (255, 202, 62), (224, 148, 24), (255, 234, 150)
     p = Pen(100, 100, scale=size / 100, edge=OUT)
     c, r = (46, 54), 35
@@ -732,6 +1130,16 @@ def yarn_ball(size):
     p.circle(fill, c, r)
 
     def rim(angle, inset=3):
+        """Find a spot just inside the edge of the ball.
+
+        Args:
+            angle: Which way it is from the middle, in degrees: 0 is right, 90
+                is down.
+            inset: How far in from the edge it is.
+
+        Returns:
+            The spot, as (x, y).
+        """
         a = math.radians(angle)
         return (c[0] + (r - inset) * math.cos(a), c[1] + (r - inset) * math.sin(a))
 
@@ -745,7 +1153,14 @@ def yarn_ball(size):
 
 @lru_cache(maxsize=None)
 def flag(color):
-    """The flag that marks the end of a land."""
+    """Make a picture of the flag that marks the end of a land.
+
+    Args:
+        color: The colour of the flag.
+
+    Returns:
+        The picture.
+    """
     p = Pen(80, 140, edge=OUT)
     pole = [(16, 132), (16, 14)]
     cloth = [(21, 18), (66, 34), (21, 52)]
@@ -771,6 +1186,15 @@ STONE_ANCHOR = (75, 25)  # the middle of a stone's top, inside its picture
 
 @lru_cache(maxsize=None)
 def stone(key):
+    """Make a picture of a stepping stone, in a land's own colours.
+
+    Args:
+        key: The key of the land (see LANDS in config.py).
+
+    Returns:
+        The picture. STONE_ANCHOR says where the middle of the stone's top is in
+        it.
+    """
     top, side = _STONE_COLORS[key]
     edge = darken(side, 0.42)
     p = Pen(150, 62, edge=edge)
@@ -784,6 +1208,14 @@ def stone(key):
 
 @lru_cache(maxsize=None)
 def shadow(w):
+    """Make the soft shadow that something casts on the ground.
+
+    Args:
+        w: How wide it is, in pixels.
+
+    Returns:
+        The picture.
+    """
     p = Pen(w, max(6, round(w * 0.28)), edge=(0, 0, 0), ss=2)
     p.ellipse((0, 0, 0, 58), (w / 2, w * 0.14), w / 2 - 1, w * 0.14 - 1)
     return p.finish()
@@ -791,7 +1223,15 @@ def shadow(w):
 
 @lru_cache(maxsize=None)
 def glow(size, color):
-    """A soft blob of light."""
+    """Make a soft blob of light.
+
+    Args:
+        size: How big it is across, in pixels.
+        color: The colour of the light.
+
+    Returns:
+        The picture.
+    """
     steps = max(14, size // 9)                          # many faint rings, so no banding
     alpha = round(255 * (1 - 0.4 ** (1 / steps)))
     p = Pen(size, size, edge=color, ss=1)
@@ -805,6 +1245,14 @@ CONFETTI_COLORS = tuple(BEAD_COLORS[n] for n in range(1, 11))   # the ten bead c
 
 @lru_cache(maxsize=None)
 def confetti(i):
+    """Make one piece of confetti.
+
+    Args:
+        i: Which piece. Each one takes the next of the colours, round and round.
+
+    Returns:
+        The picture.
+    """
     color = CONFETTI_COLORS[i % len(CONFETTI_COLORS)]
     p = Pen(16, 12, edge=color)
     p.rrect(color, (1, 1, 14, 10), 2.5)
@@ -816,8 +1264,16 @@ WIRE = (150, 140, 128)   # the wire the beads are threaded on
 
 
 def _bead(p, color, c, r, metal=False, gone=False):
-    """One round bead: a dark rim, a shaded body, and a spot of light on top.
-    Golden beads (`metal`) shine more. A `gone` bead is pale, but keeps a rim."""
+    """Draw one round bead: a dark rim, a shaded body, and a spot of light.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        color: Its colour.
+        c: Its middle, as (x, y).
+        r: How far it is from the middle to the edge.
+        metal: True for a golden bead, which shines more.
+        gone: True for a bead that was taken away: it is pale, but keeps a rim.
+    """
     rim = darken(color, 0.38)
     shade = darken(color, 0.22 if metal else 0.12)
     shine = lighten(color, 0.8 if metal else 0.6)
@@ -832,13 +1288,22 @@ def _bead(p, color, c, r, metal=False, gone=False):
 
 @lru_cache(maxsize=None)
 def beads(piece, gone=False, bead=BLOCK):
-    """Montessori beads, for numbers too big for pictures. `piece` is what
-    they are worth: 100 is a golden hundred square (ten golden ten bars side
-    by side), 10 a golden ten bar, and 1 to 9 a bar of that many beads in the
-    number's own colour (a 3-bar is pink, a 7-bar is white). The bars stand
-    upright, threaded on a wire that pokes out a little at each end. Each
-    bead is `bead` pixels across. `gone` gives the pale ghost of beads that
-    have been taken away."""
+    """Make a picture of Montessori beads, for numbers too big for pictures.
+
+    The bars stand upright, threaded on a wire that pokes out a little at each
+    end.
+
+    Args:
+        piece: What the beads are worth. 100 is a golden hundred square (ten
+            golden ten bars side by side), 10 a golden ten bar, and 1 to 9 a bar
+            of that many beads in the number's own colour (a 3-bar is pink, a
+            7-bar is white).
+        gone: True for the pale ghost of beads that have been taken away.
+        bead: How many pixels across each bead is.
+
+    Returns:
+        The picture.
+    """
     cols, rows = (10, 10) if piece == 100 else (1, piece)
     color = BEAD_COLORS[min(piece, 10)]
     end = bead / 4                                     # how far the wire pokes out
@@ -856,9 +1321,17 @@ def beads(piece, gone=False, bead=BLOCK):
 
 @lru_cache(maxsize=None)
 def bead_icon(piece):
-    """The picture on a counting button: a single red bead (1), a golden ten
-    bar (10) or a golden hundred square (100), on a little pale plate, so it
-    shows up on a button of its own colour."""
+    """Make the picture on a counting button.
+
+    It is on a little pale plate, so it shows up on a button of its own colour.
+
+    Args:
+        piece: What the button adds: 1 is a single red bead, 10 a golden ten
+            bar, and 100 a golden hundred square.
+
+    Returns:
+        The picture.
+    """
     bead, pad = {1: (24, 5), 10: (4.6, 4), 100: (3.8, 4)}[piece]
     img = beads(piece, bead=bead)
     w, h = img.get_width() + 2 * pad, img.get_height() + 2 * pad
@@ -873,6 +1346,15 @@ def bead_icon(piece):
 
 @lru_cache(maxsize=None)
 def dot(color, r):
+    """Make a plain round dot.
+
+    Args:
+        color: Its colour.
+        r: How far it is from the middle to the edge, in pixels.
+
+    Returns:
+        The picture.
+    """
     p = Pen(r * 2 + 2, r * 2 + 2, edge=color)
     p.circle(color, (r + 1, r + 1), r)
     return p.finish()
@@ -880,6 +1362,14 @@ def dot(color, r):
 
 @lru_cache(maxsize=None)
 def leaf(color):
+    """Make a small leaf, to come falling down.
+
+    Args:
+        color: Its colour.
+
+    Returns:
+        The picture.
+    """
     p = Pen(26, 18, edge=color)
     p.ellipse(color, (13, 9), 11, 6, angle=-18)
     p.stroke(darken(color, 0.25), [(4, 12), (22, 6)], 1.3)
@@ -889,6 +1379,14 @@ def leaf(color):
 # ============================================================== scenery
 
 def _sun(p, x, y, r):
+    """Draw a smiling sun.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        y: Its middle, down.
+        r: How far it is from the middle to the edge.
+    """
     for rr, alpha in ((r * 2.1, 38), (r * 1.55, 66)):
         p.circle((255, 246, 184, alpha), (x, y), rr)
     p.circle((255, 222, 89), (x, y), r)
@@ -901,12 +1399,31 @@ def _sun(p, x, y, r):
 
 
 def _cloud(p, x, y, s=1.0, color=WHITE):
+    """Draw a puffy cloud.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        y: Its middle, down.
+        s: How big to draw it: 1 is its usual size.
+        color: Its colour.
+    """
     for dx, dy, r in ((-52, 8, 26), (-20, -8, 36), (22, -2, 32), (54, 10, 22)):
         p.circle(color, (x + dx * s, y + dy * s), r * s)
     p.rrect(color, (x - 64 * s, y + 4 * s, 130 * s, 30 * s), 15 * s)
 
 
 def _tree(p, x, base, s=1.0, leaf_color=(92, 184, 100), trunk=(152, 106, 68)):
+    """Draw a round, leafy tree.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        base: Where the ground is under it, down.
+        s: How big to draw it: 1 is its usual size.
+        leaf_color: The colour of its leaves.
+        trunk: The colour of its trunk.
+    """
     p.rrect(trunk, (x - 9 * s, base - 80 * s, 18 * s, 84 * s), 6 * s)
     for dx, dy, r in ((0, -128, 50), (-38, -100, 38), (38, -100, 38), (0, -92, 44)):
         p.circle(leaf_color, (x + dx * s, base + dy * s), r * s)
@@ -915,6 +1432,15 @@ def _tree(p, x, base, s=1.0, leaf_color=(92, 184, 100), trunk=(152, 106, 68)):
 
 
 def _flower(p, x, y, s, color):
+    """Draw a flower on a stalk.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        y: Its middle, down.
+        s: How big to draw it: 1 is its usual size.
+        color: The colour of the petals.
+    """
     p.stroke((72, 152, 84), [(x, y), (x, y + 14 * s)], 2.8 * s)
     for i in range(5):
         a = math.radians(i * 72 - 90)
@@ -923,11 +1449,29 @@ def _flower(p, x, y, s, color):
 
 
 def _tuft(p, x, y, s, color):
+    """Draw a little tuft of grass.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        y: Where it grows from, down.
+        s: How big to draw it: 1 is its usual size.
+        color: Its colour.
+    """
     for dx in (-6, 0, 6):
         p.stroke(color, [(x + dx * 0.4 * s, y), (x + dx * s, y - (13 - abs(dx) * 0.5) * s)], 3 * s, 1 * s)
 
 
 def _mushroom(p, x, y, s, cap=(234, 82, 82)):
+    """Draw a mushroom with white spots.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        y: Where it grows from, down.
+        s: How big to draw it: 1 is its usual size.
+        cap: The colour of its cap.
+    """
     p.rrect((252, 242, 224), (x - 7 * s, y - 20 * s, 14 * s, 22 * s), 6 * s)
     p.ellipse(cap, (x, y - 17 * s), 22 * s, 18 * s, arc=(180, 360))
     for dx, dy, r in ((-9, -25, 3.6), (4, -29, 4.2), (12, -22, 2.8)):
@@ -935,6 +1479,16 @@ def _mushroom(p, x, y, s, cap=(234, 82, 82)):
 
 
 def _pine(p, x, base, s, color=(58, 142, 112), snow=True):
+    """Draw a pine tree.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        base: Where the ground is under it, down.
+        s: How big to draw it: 1 is its usual size.
+        color: Its colour.
+        snow: True for snow on its branches.
+    """
     p.rrect((132, 94, 62), (x - 7 * s, base - 24 * s, 14 * s, 28 * s), 3 * s)
     for half, top, bottom in ((30, -152, -94), (38, -118, -54), (46, -82, -16)):
         tier = [(x, base + top * s), (x + half * s, base + bottom * s), (x - half * s, base + bottom * s)]
@@ -948,6 +1502,16 @@ def _pine(p, x, base, s, color=(58, 142, 112), snow=True):
 
 
 def _peak(p, x, base, w, h, color):
+    """Draw a mountain with snow on the top.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        base: Where its foot is, down.
+        w: How wide it is at the foot.
+        h: How high it is.
+        color: Its colour.
+    """
     p.poly(color, [(x - w / 2, base), (x, base - h), (x + w / 2, base)], round=8)
     f = 0.3
     y = base - h + h * f
@@ -958,6 +1522,14 @@ def _peak(p, x, base, w, h, color):
 
 
 def _lily(p, x, y, s):
+    """Draw a lily pad with a pink flower.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        y: Its middle, down.
+        s: How big to draw it: 1 is its usual size.
+    """
     p.ellipse((66, 166, 96), (x, y), 27 * s, 10.5 * s)
     p.ellipse((98, 198, 118), (x - 3 * s, y - 1.5 * s), 19 * s, 6.5 * s)
     for tilt in (-28, 0, 28):
@@ -966,6 +1538,14 @@ def _lily(p, x, y, s):
 
 
 def _reeds(p, x, y, s):
+    """Draw a clump of reeds.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        y: Where they grow from, down.
+        s: How big to draw it: 1 is its usual size.
+    """
     for dx, h in ((-10, 62), (2, 84), (13, 54)):
         top = (x + dx * s + dx * 0.25 * s, y - h * s)
         p.stroke((66, 150, 90), [(x + dx * s, y), top], 3.4 * s)
@@ -973,11 +1553,22 @@ def _reeds(p, x, y, s):
 
 
 def _ground(p, color, top_y):
-    """A wide, gently curved hill filling the bottom of the picture."""
+    """Draw a wide, gently curved hill filling the bottom of the picture.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        color: Its colour.
+        top_y: How far down the top of the hill is.
+    """
     p.ellipse(color, (W / 2, top_y + 950), 1900, 950)
 
 
 def _meadow(p):
+    """Draw the Sunny Meadow.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     p.vgradient((108, 194, 255), (216, 243, 255), 0, 570)
     _sun(p, 1146, 122, 58)
     _cloud(p, 138, 128, 1.0)
@@ -998,6 +1589,11 @@ def _meadow(p):
 
 
 def _woods(p):
+    """Draw the Whispering Woods.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     p.vgradient((170, 224, 198), (228, 247, 216), 0, 570)
     rng = random.Random(11)
     for color, y, lo, hi in (((140, 202, 160), 420, 70, 100), ((110, 180, 132), 492, 56, 82)):
@@ -1027,6 +1623,11 @@ def _woods(p):
 
 
 def _river(p):
+    """Draw Sparkle River.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     p.vgradient((128, 204, 252), (220, 245, 255), 0, 520)
     _sun(p, 146, 118, 52)
     _cloud(p, 1120, 130, 0.95)
@@ -1056,6 +1657,11 @@ def _river(p):
 
 
 def _mountain(p):
+    """Draw Snowy Mountain.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     p.vgradient((164, 204, 246), (238, 247, 255), 0, 640)
     _cloud(p, 150, 110, 0.9)
     _cloud(p, 1140, 96, 0.8)
@@ -1070,6 +1676,11 @@ def _mountain(p):
 
 
 def _night(p):
+    """Draw Starry Hill, at night.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     p.vgradient((18, 22, 66), (98, 66, 144), 0, 570)
     rng = random.Random(3)
     for _ in range(130):
@@ -1097,8 +1708,14 @@ _BUNTING = ((255, 120, 168), (255, 206, 64), (84, 196, 108), (78, 160, 246), (15
 
 
 def _shop(p):
-    """Not a land, but the dressing-up shop: a cosy room with a rug for the
-    cats to stand on. (The right-hand side ends up behind the shelves.)"""
+    """Draw the dressing-up shop.
+
+    It is not a land, but a cosy room with a rug for the cats to stand on. (The
+    right-hand side ends up behind the shelves.)
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     p.vgradient((255, 226, 208), (255, 241, 228), 0, 400)
     for x in range(-22, W, 92):
         p.rrect((255, 214, 198), (x, 0, 40, 400))
@@ -1128,6 +1745,14 @@ _LANDS = {"meadow": _meadow, "woods": _woods, "river": _river,
 
 @lru_cache(maxsize=None)
 def background(key):
+    """Make the scenery for a land or the shop, kept for reuse.
+
+    Args:
+        key: The key of the land (see LANDS in config.py), or "shop".
+
+    Returns:
+        The picture, as big as the whole board.
+    """
     p = Pen(W, H, ss=2)
     _LANDS[key](p)
     return p.finish(opaque=True)
@@ -1141,8 +1766,16 @@ def background(key):
 # How each season looks is in SEASON_LOOKS, with the treehouse.
 
 def _home_tree(p, x, base, s, look, k=0):
-    """A round tree in the meadow by the cats' home, dressed for the season.
-    Autumn's trees take turns at red, orange and gold (`k`)."""
+    """Draw a tree by the cats' home, dressed for the season.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        base: Where the ground is under it, down.
+        s: How big to draw it: 1 is its usual size.
+        look: How the season looks (one of SEASON_LOOKS).
+        k: Which tree it is. Autumn's trees take turns at red, orange and gold.
+    """
     dark, middle, light = look["leaves"][k % len(look["leaves"])]
     p.rrect((152, 106, 68), (x - 9 * s, base - 80 * s, 18 * s, 84 * s), 6 * s)
     for dx, dy, r in ((0, -128, 50), (-38, -100, 38), (38, -100, 38), (0, -92, 44)):
@@ -1165,10 +1798,16 @@ def _home_tree(p, x, base, s, look, k=0):
 
 
 def _home(p, season):
-    """The meadow by the cats' home, as it looks in `season`. Like the Sunny
-    Meadow, but with room at the top right for the stars, the player's name
-    and the season's badge, so the sun is over on the left (low enough to
-    peep out under the story's words)."""
+    """Draw the meadow by the cats' home, as it looks in a season.
+
+    It is like the Sunny Meadow, but with room at the top right for the stars,
+    the player's name and the season's badge, so the sun is over on the left
+    (low enough to peep out under the story's words).
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        season: One of SEASONS (see seasons.py).
+    """
     look = SEASON_LOOKS[season]
     far, near, grass = look["hills"]
     sx, sy = 262, 330
@@ -1223,8 +1862,24 @@ def _home(p, season):
 
 
 def _snowman_outside(p, x, base, s=1.0):
-    """A friendly snowman standing in the snow, with a stick for each arm."""
+    """Draw a friendly snowman in the snow, with a stick for each arm.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        base: Where the ground is under it, down.
+        s: How big to draw it: 1 is its usual size.
+    """
     def at(dx, dy):
+        """Find a spot on the snowman.
+
+        Args:
+            dx: How far across from the middle.
+            dy: How far down from the ground. Less than 0 is up.
+
+        Returns:
+            The spot, as (x, y).
+        """
         return (x + dx * s, base + dy * s)
 
     for a, b in ((at(-22, -70), at(-58, -96)), (at(22, -70), at(56, -92))):
@@ -1247,14 +1902,27 @@ def _snowman_outside(p, x, base, s=1.0):
 
 @lru_cache(maxsize=None)
 def home(season):
-    """The meadow by the cats' home, dressed for the season: the backdrop
-    of the title screen, the story, and "Who is playing?"."""
+    """Make the meadow by the cats' home, kept for reuse.
+
+    It is the backdrop of the title screen, the story, and "Who is playing?".
+
+    Args:
+        season: One of SEASONS (see seasons.py).
+
+    Returns:
+        The picture, as big as the whole board.
+    """
     p = Pen(W, H, ss=2)
     _home(p, season)
     return p.finish(opaque=True)
 
 
 def _blossom_icon(p):
+    """Draw a pink blossom, for spring.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     for i in range(5):
         a = math.radians(i * 72 - 90)
         c = (24 + math.cos(a) * 10.5, 25 + math.sin(a) * 10.5)
@@ -1268,6 +1936,11 @@ def _blossom_icon(p):
 
 
 def _sun_icon(p):
+    """Draw a smiling sun, for summer.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     for i in range(8):
         a = math.radians(i * 45)
         tip = (24 + math.cos(a) * 22, 24 + math.sin(a) * 22)
@@ -1284,6 +1957,11 @@ def _sun_icon(p):
 
 
 def _leaf_icon(p):
+    """Draw an orange leaf, for autumn.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     leaf = [(9, 39), (8, 22), (17, 10), (34, 5), (40, 7), (42, 14), (38, 30), (26, 39)]
     p.poly(OUT, leaf, round=4.4)
     p.poly((236, 112, 48), leaf, round=2.6)
@@ -1294,6 +1972,11 @@ def _leaf_icon(p):
 
 
 def _snowflake_icon(p):
+    """Draw a blue snowflake, for winter.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     for i in range(6):
         a = math.radians(i * 60 - 90)
         tip = (24 + math.cos(a) * 19, 24 + math.sin(a) * 19)
@@ -1313,8 +1996,18 @@ _SEASON_ICONS = {"spring": (_blossom_icon, OUT), "summer": (_sun_icon, (236, 150
 
 @lru_cache(maxsize=None)
 def season_icon(season, size):
-    """The season's own little picture, `size` across: a blossom for spring,
-    the sun for summer, a leaf for autumn and a snowflake for winter."""
+    """Make the season's own little picture, kept for reuse.
+
+    It is a blossom for spring, the sun for summer, a leaf for autumn and a
+    snowflake for winter.
+
+    Args:
+        season: One of SEASONS (see seasons.py).
+        size: How big it is across, in pixels.
+
+    Returns:
+        The picture.
+    """
     painter, edge = _SEASON_ICONS[season]
     p = Pen(48, 48, scale=size / 48, edge=edge)
     painter(p)
@@ -1323,7 +2016,14 @@ def season_icon(season, size):
 
 @lru_cache(maxsize=None)
 def petal(color):
-    """A blossom petal, drifting down in spring."""
+    """Make a blossom petal, to drift down in spring.
+
+    Args:
+        color: Its colour.
+
+    Returns:
+        The picture.
+    """
     p = Pen(16, 12, edge=color)
     p.ellipse(color, (8, 6), 6.4, 4, angle=-20)
     p.ellipse(lighten(color, 0.5), (6.6, 5.2), 2.6, 1.4, angle=-20)
@@ -1332,7 +2032,14 @@ def petal(color):
 
 @lru_cache(maxsize=None)
 def snowflake(size):
-    """A snowflake, falling in winter: a little white star with six arms."""
+    """Make a snowflake, to fall in winter: a white star with six arms.
+
+    Args:
+        size: How big it is across, in pixels.
+
+    Returns:
+        The picture.
+    """
     p = Pen(20, 20, scale=size / 20, edge=(196, 220, 248))
     for i in range(3):
         a = math.radians(i * 60 + 90)
@@ -1353,7 +2060,15 @@ MAP_TREASURE = (1128, 198)
 
 
 def map_trail(spacing=25):
-    """Evenly spaced dots along the winding path: a list of (x, y, leg)."""
+    """Find evenly spaced dots along the map's winding path.
+
+    Args:
+        spacing: How far apart the dots are.
+
+    Returns:
+        The dots, in order, each as (x, y, leg), where `leg` is which part of
+        the path it is on, counting from 0.
+    """
     pts = MAP_NODES + [MAP_TREASURE]
     ctrl = [pts[0]] + pts + [pts[-1]]
     dots, carry = [], 0.0
@@ -1380,6 +2095,11 @@ def map_trail(spacing=25):
 
 @lru_cache(maxsize=None)
 def map_background():
+    """Make the treasure map, before anything is put on it.
+
+    Returns:
+        The picture, as big as the whole board.
+    """
     p = Pen(W, H, ss=2)
     p.rrect((126, 90, 62), (0, 0, W, H))
     for i in range(1, 6):
@@ -1478,18 +2198,40 @@ SPOT_AREAS = {
 
 
 def _branch(x, y, s=1.0):
-    """A clump of leaves."""
+    """Set out the leaves for the end of a branch.
+
+    Args:
+        x: Its middle, across.
+        y: Its middle, down.
+        s: How big to draw it: 1 is its usual size.
+
+    Returns:
+        A clump of leaves: a list of (middle, how big round).
+    """
     return [((x + dx * s, y + dy * s), r * s) for dx, dy, r in
             ((-30, 8, 34), (22, 10, 38), (0, -20, 36), (-44, -18, 24), (40, -18, 26))]
 
 
 def _leafy(p, clumps, look=None):
-    """Clumps of leaves (lists of (middle, radius)): dark underneath, light on
-    top. `look` is the season's (see SEASON_LOOKS): its leaf colours, and
-    blossom or snow on top."""
+    """Draw clumps of leaves: dark underneath, and light on top.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        clumps: Where the leaves are: a list of (middle, how big round).
+        look: How the season looks (one of SEASON_LOOKS): its leaf colours, and
+            blossom or snow on top. Left out, the leaves are plain green.
+    """
     sets = look["leaves"] if look else [LEAVES]
 
     def colors(i):
+        """Choose the colours of a clump. Autumn's clumps take turns.
+
+        Args:
+            i: Which clump, counting from 0.
+
+        Returns:
+            Three colours: dark, middle and light.
+        """
         return sets[i % len(sets)]
 
     for i, ((x, y), r) in enumerate(clumps):
@@ -1516,7 +2258,14 @@ def _leafy(p, clumps, look=None):
 
 
 def _snow_cap(p, x, y, half):
-    """A lumpy cap of snow, `half` wide either side of (x, y), lying on top of something round."""
+    """Draw a lumpy cap of snow, lying on top of something round.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        y: Its middle, down.
+        half: How far it reaches on either side of its middle.
+    """
     for dx, dy, r in ((-0.62, 0.12, 0.3), (-0.22, -0.12, 0.4), (0.22, -0.06, 0.36), (0.6, 0.14, 0.28)):
         p.circle(SNOW_SHADE, (x + dx * half, y + dy * half + half * 0.08), r * half)
     p.ellipse(SNOW_SHADE, (x, y + half * 0.16), half * 0.98, half * 0.28)
@@ -1526,7 +2275,15 @@ def _snow_cap(p, x, y, half):
 
 
 def _flower_dot(p, x, y, s, color):
-    """A little blossom on a tree: five round petals, with a yellow middle."""
+    """Draw a little blossom on a tree: five petals and a yellow middle.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        y: Its middle, down.
+        s: How big to draw it: 1 is its usual size.
+        color: The colour of the petals.
+    """
     for i in range(5):
         a = math.radians(i * 72 - 90)
         p.circle(color, (x + math.cos(a) * 3.4 * s, y + math.sin(a) * 3.4 * s), 2.9 * s)
@@ -1534,9 +2291,19 @@ def _flower_dot(p, x, y, s, color):
 
 
 def _grid(rect, step_x, step_y):
-    """Points on a grid, every other row nudged along by half a step, that
-    cover `rect` (and a little round it). The grid is lined up with the back
-    wall, so a swatch of wallpaper is a true piece of the wall."""
+    """Find points on a grid, every other row nudged along by half a step.
+
+    They cover the whole of a box, and a little round it. The grid is lined up
+    with the back wall, so a swatch of wallpaper is a true piece of the wall.
+
+    Args:
+        rect: The box to cover, as (x, y, width, height).
+        step_x: How far apart the points are, across.
+        step_y: How far apart the rows are, down.
+
+    Returns:
+        The points, each as (x, y, row, column).
+    """
     x, y, w, h = rect
     x0, y0 = HOUSE_WALL[:2]
     pts = []
@@ -1547,6 +2314,15 @@ def _grid(rect, step_x, step_y):
 
 
 def _small_heart(p, x, y, s, color):
+    """Draw a small heart, for the wallpaper.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        y: Its middle, down.
+        s: How big to draw it: 1 is its usual size.
+        color: Its colour.
+    """
     for dx in (-0.5, 0.5):
         p.circle(color, (x + dx * s, y - 0.25 * s), 0.56 * s)
     p.poly(color, [(x - 1.02 * s, y + 0.02 * s), (x + 1.02 * s, y + 0.02 * s), (x, y + 1.05 * s)], round=0.12 * s)
@@ -1555,7 +2331,12 @@ def _small_heart(p, x, y, s, color):
 # ---- wallpaper (each fills a rect: the back wall, or a swatch of it)
 
 def _planks(p, rect):
-    """The bare wall: wooden planks."""
+    """Draw the bare wall: wooden planks.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        rect: The part of the wall to cover, as (x, y, width, height).
+    """
     x, y, w, h = rect
     seam, nail = darken(PLANK, 0.16), darken(PLANK, 0.34)
     p.rrect(PLANK, rect)
@@ -1570,6 +2351,12 @@ def _planks(p, rect):
 
 
 def _stripes(p, rect):
+    """Draw the sunny striped wallpaper.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        rect: The part of the wall to cover, as (x, y, width, height).
+    """
     x, y, w, h = rect
     p.rrect((255, 238, 176), rect)
     x0 = HOUSE_WALL[0]
@@ -1579,6 +2366,12 @@ def _stripes(p, rect):
 
 
 def _dots(p, rect):
+    """Draw the wallpaper with polka dots.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        rect: The part of the wall to cover, as (x, y, width, height).
+    """
     p.rrect((186, 230, 218), rect)
     for gx, gy, row, col in _grid(rect, 44, 38):
         p.circle(WHITE, (gx, gy), 8)
@@ -1586,6 +2379,12 @@ def _dots(p, rect):
 
 
 def _hearts(p, rect):
+    """Draw the wallpaper with hearts.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        rect: The part of the wall to cover, as (x, y, width, height).
+    """
     p.rrect((255, 226, 236), rect)
     for gx, gy, row, col in _grid(rect, 52, 44):
         _small_heart(p, gx, gy, 10, (250, 132, 172))
@@ -1593,6 +2392,12 @@ def _hearts(p, rect):
 
 
 def _starry(p, rect):
+    """Draw the starry sky wallpaper, with a moon in the corner.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        rect: The part of the wall to cover, as (x, y, width, height).
+    """
     x, y, w, h = rect
     p.rrect((36, 46, 112), rect)
     for i in range(6):   # the sky grows a little lighter and more purple towards the bottom
@@ -1615,8 +2420,18 @@ SWATCH = (298, 202, 168, 118)   # the piece of wallpaper shown on its tile
 
 @lru_cache(maxsize=None)
 def _wallpaper(key, pixels):
-    """The back wall, papered with `key` (or bare planks, with None), `pixels`
-    across. Drawn on a sheet of its own, so the pattern stops at its edges."""
+    """Make the back wall, kept for reuse.
+
+    It is drawn on a sheet of its own, so the pattern stops at its edges.
+
+    Args:
+        key: The name of the wallpaper (see _WALLPAPERS), or None for bare
+            planks.
+        pixels: How wide to make it, in pixels.
+
+    Returns:
+        The picture.
+    """
     x, y, w, h = HOUSE_WALL
     p = Pen(w, h, scale=pixels / w, origin=(x, y), ss=2)
     (_WALLPAPERS[key] if key else _planks)(p, HOUSE_WALL)
@@ -1626,8 +2441,16 @@ def _wallpaper(key, pixels):
 # ---- the treehouse itself
 
 def _window(p, x, y, look=None):
-    """A round window, with sky and leaves outside it: the season's (see
-    SEASON_LOOKS), with blossom or snow on them."""
+    """Draw a round window, with sky and leaves outside it.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        y: Its middle, down.
+        look: How the season looks (one of SEASON_LOOKS), for the sky and the
+            leaves, with blossom or snow on them. Left out, it is a plain blue
+            and green day.
+    """
     leaves = look["leaves"] if look else [LEAVES]
     p.circle(lighten(look["sky"][0], 0.25) if look else (178, 222, 255), (x, y), 52)
     _cloud(p, x - 12, y - 18, 0.22)
@@ -1652,7 +2475,11 @@ def _window(p, x, y, look=None):
 
 
 def _gable(p):
-    """The roof: a peak of red tiles over the front of the house, and the sign."""
+    """Draw the roof: a peak of red tiles over the house, and the sign.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     left, top, right = (262, 186), (640, 62), (1018, 186)
     p.poly(darken(WOOD, 0.06), [left, top, right])
     for y in range(84, 186, 20):
@@ -1678,6 +2505,13 @@ def _gable(p):
 
 
 def _treehouse(p, walls, season):
+    """Draw the whole treehouse, with nothing in it but its wallpaper.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        walls: The name of the wallpaper, or None for bare planks.
+        season: One of SEASONS (see seasons.py).
+    """
     look = SEASON_LOOKS[season]
     far, near, grass = look["hills"]
     p.vgradient(*look["sky"], 0, H)
@@ -1801,12 +2635,25 @@ def _treehouse(p, walls, season):
 
 
 def _roof_snow(p):
-    """Snow on the roof, soft and lumpy, with icicles at its two ends."""
+    """Draw snow on the roof, soft and lumpy, with icicles at its two ends.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     for a, b in (((216, 206), (640, 44)), ((640, 44), (1064, 206))):
         d = ((b[0] - a[0]) / math.dist(a, b), (b[1] - a[1]) / math.dist(a, b))
         up = (d[1], -d[0])
 
         def along(t, lift):
+            """Find a spot along one side of the roof.
+
+            Args:
+                t: How far along that side, from 0 to 1.
+                lift: How far above the roof. Less than 0 is below it.
+
+            Returns:
+                The spot, as (x, y).
+            """
             return (a[0] + (b[0] - a[0]) * t + up[0] * lift, a[1] + (b[1] - a[1]) * t + up[1] * lift)
 
         p.stroke(SNOW_SHADE, [along(0.0, 13), along(1.0, 13)], 19)
@@ -1822,13 +2669,29 @@ def _roof_snow(p):
 
 
 def _icicle(p, x, y, length):
-    """An icicle hanging down from (x, y)."""
+    """Draw an icicle hanging down.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        y: Its top, down.
+        length: How long it is.
+    """
     p.poly(lighten(ICE, 0.3), [(x - 3.6, y), (x + 3.6, y), (x, y + length)], round=1.2)
     p.stroke(WHITE, [(x - 1.2, y + 1), (x - 0.4, y + length * 0.6)], 1.2)
 
 
 def _fallen_leaf(p, x, y, color, turn, s=1.0):
-    """A leaf lying in the grass."""
+    """Draw a leaf lying in the grass.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        y: Its middle, down.
+        color: Its colour.
+        turn: How far round it is turned, in degrees.
+        s: How big to draw it: 1 is its usual size.
+    """
     ca, sa = math.cos(math.radians(turn)), math.sin(math.radians(turn))
     p.ellipse(darken(color, 0.3), (x, y), 10.5 * s, 5.4 * s, angle=turn)
     p.ellipse(color, (x, y), 9 * s, 4 * s, angle=turn)
@@ -1837,8 +2700,18 @@ def _fallen_leaf(p, x, y, color, turn, s=1.0):
 
 @lru_cache(maxsize=None)
 def treehouse(walls=None, season="summer"):
-    """The treehouse with nothing in it but its wallpaper (or bare planks,
-    with None), dressed for the season. The sign on the roof has no name on it yet."""
+    """Make the treehouse, dressed for the season, kept for reuse.
+
+    There is nothing in it but its wallpaper, and the sign on the roof has no
+    name on it yet.
+
+    Args:
+        walls: The name of the wallpaper, or None for bare planks.
+        season: One of SEASONS (see seasons.py).
+
+    Returns:
+        The picture, as big as the whole board.
+    """
     p = Pen(W, H, ss=2)
     _treehouse(p, walls, season)
     return p.finish(opaque=True)
@@ -1847,12 +2720,25 @@ def treehouse(walls=None, season="summer"):
 # ---- a picture on the wall (each hangs from a nail)
 
 def _nail(p, x, y, spread=34):
+    """Draw a nail in the wall, and the string a picture hangs from.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Where the nail is, across.
+        y: Where the nail is, down.
+        spread: How far the string reaches on either side.
+    """
     p.stroke(OUT, [(x - spread, y + 16), (x, y), (x + spread, y + 16)], 2)
     p.circle(OUT, (x, y), 3.6)
     p.circle((150, 156, 176), (x, y), 2.2)
 
 
 def _fish_picture(p):
+    """Draw the picture of a fish, in a wooden frame.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x, y = PICTURE
     _nail(p, x, y - 64)
     p.rrect(OUT, (x - 60, y - 48, 120, 96), 9)
@@ -1869,6 +2755,11 @@ def _fish_picture(p):
 
 
 def _rainbow_picture(p):
+    """Draw the picture of a rainbow, in a white frame.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x, y = PICTURE
     _nail(p, x, y - 64)
     p.rrect(OUT, (x - 60, y - 48, 120, 96), 9)
@@ -1883,7 +2774,13 @@ def _rainbow_picture(p):
 
 
 def _yarn_picture(p):
-    """The Golden Yarn Ball, the treasure at the end of the adventure, in a golden frame."""
+    """Draw the picture of the Golden Yarn Ball, in a golden frame.
+
+    It is the treasure at the end of the adventure.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x, y = PICTURE
     _nail(p, x, y - 66)
     p.rrect(OUT, (x - 58, y - 50, 116, 100), 8)
@@ -1899,7 +2796,14 @@ def _yarn_picture(p):
 
 @lru_cache(maxsize=None)
 def _portrait(size):
-    """Pumpkin and Pepper, side by side, `size` pixels across."""
+    """Make a picture of Pumpkin and Pepper, side by side.
+
+    Args:
+        size: How big it is across, in pixels.
+
+    Returns:
+        The picture.
+    """
     img = pygame.Surface((size, round(size * 0.8)), pygame.SRCALPHA)
     s = size / 280
     for kind, dx, flip in (("pumpkin", -0.22, True), ("pepper", 0.22, False)):
@@ -1908,7 +2812,11 @@ def _portrait(size):
 
 
 def _cats_picture(p):
-    """A portrait of Pumpkin and Pepper, in an oval frame."""
+    """Draw a portrait of Pumpkin and Pepper, in an oval frame.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x, y = PICTURE
     _nail(p, x, y - 66, 30)
     p.ellipse(OUT, (x, y), 62, 52)
@@ -1925,11 +2833,23 @@ def _cats_picture(p):
 # ---- a light, hanging from the ceiling
 
 def _hanger(p, x, y0, y1):
-    """The cord a light hangs from."""
+    """Draw the cord a light hangs from.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Where it is, across.
+        y0: Where its top is, down.
+        y1: Where its bottom is, down.
+    """
     p.stroke(OUT, [(x, y0), (x, y1)], 2.6)
 
 
 def _lantern(p):
+    """Draw the lantern.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x = 640
     metal, glass = (78, 82, 110), (255, 220, 120)
     _hanger(p, x, 194, 236)
@@ -1952,6 +2872,11 @@ FAIRY_BULBS = [(x, y + 10, _BULB_COLORS[i % len(_BULB_COLORS)]) for i, (x, y) in
 
 
 def _fairy_lights(p):
+    """Draw the string of coloured fairy lights.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     green = (52, 96, 64)
     for x, y in ((500, 204), (640, 206), (780, 204)):
         p.circle(OUT, (x, y - 1), 3.6)
@@ -1964,8 +2889,21 @@ def _fairy_lights(p):
 
 
 def _crescent(c, r, c2, r2, n=28):
-    """The outline of a crescent: the part of the circle (c, r) that is not
-    inside the circle (c2, r2). The second circle must cut the first."""
+    """Find the outline of a crescent.
+
+    It is the part of one circle that is not inside another. The second circle
+    must cut the first.
+
+    Args:
+        c: The middle of the first circle, as (x, y).
+        r: How far it is from there to its edge.
+        c2: The middle of the second circle, as (x, y).
+        r2: How far it is from there to its edge.
+        n: How many steps to split each side of the outline into.
+
+    Returns:
+        The points round the crescent, in order, each as (x, y).
+    """
     dx, dy = c2[0] - c[0], c2[1] - c[1]
     d = math.hypot(dx, dy)
     a = (r * r - r2 * r2 + d * d) / (2 * d)
@@ -1974,6 +2912,15 @@ def _crescent(c, r, c2, r2, n=28):
     tips = [(mx + h * dy / d, my - h * dx / d), (mx - h * dy / d, my + h * dx / d)]
 
     def angle(o, q):
+        """Work out which way one point is from another.
+
+        Args:
+            o: The point to look from, as (x, y).
+            q: The point to look at, as (x, y).
+
+        Returns:
+            The angle in degrees, from 0 to 360: 0 is right, 90 is down.
+        """
         return math.degrees(math.atan2(q[1] - o[1], q[0] - o[0])) % 360
 
     a0, a1 = sorted(angle(c, q) for q in tips)
@@ -1987,6 +2934,11 @@ def _crescent(c, r, c2, r2, n=28):
 
 
 def _paper_moon(p):
+    """Draw the sleepy paper moon, and a star beside it.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x, y = 640, 274
     moon = (255, 236, 160)
     _hanger(p, 644, 194, 240)
@@ -2005,6 +2957,11 @@ DISCO_SPARKS = [(592, 234), (692, 228), (690, 300), (594, 298)]
 
 
 def _disco_ball(p):
+    """Draw the disco ball.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x, y, r = 640, 264, 33
     _hanger(p, x, 194, 228)
     p.rrect(OUT, (x - 8, 225, 16, 10), 2)
@@ -2027,6 +2984,11 @@ def _disco_ball(p):
 # ---- a bed (on the floor on the left, at the back: the bowls go in front of it)
 
 def _cushion(p):
+    """Draw the pink cushion.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x, y = 373, 464
     pink, top = (238, 108, 150), (255, 160, 192)
     p.ellipse(OUT, (x, y), 66 + TRIM, 25 + TRIM)
@@ -2040,6 +3002,11 @@ def _cushion(p):
 
 
 def _basket(p):
+    """Draw the basket, with a blue blanket in it.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x, y = 373, 446
     wicker, inside, light = (214, 162, 98), (156, 106, 58), (240, 204, 146)
     p.ellipse(OUT, (x, y), 72 + TRIM, 22 + TRIM)
@@ -2064,6 +3031,11 @@ def _basket(p):
 
 
 def _hammock(p):
+    """Draw the striped hammock.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     stripes = ((255, 120, 120), (255, 222, 110), (110, 196, 230), (255, 120, 120))
     for x in (308, 438):
         p.rrect(OUT, (x - 7.5, 368, 15, 120), 6)
@@ -2085,6 +3057,11 @@ def _hammock(p):
 
 
 def _royal_bed(p):
+    """Draw the royal bed, all velvet and gold.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x0, x1, x = 300, 446, 373
     velvet, dark = (196, 52, 86), (150, 34, 64)
     head = [(x0 + 8, 442), (x0 + 8, 384), (x - 30, 372), (x + 30, 372), (x1 - 8, 384), (x1 - 8, 442)]
@@ -2117,6 +3094,11 @@ def _royal_bed(p):
 # ---- a rug (on the floor, under the cats)
 
 def _round_rug(p):
+    """Draw the round rug, with a ring of white dots.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x, y = 640, 486
     p.ellipse(OUT, (x, y), 188 + TRIM, 33 + TRIM)
     for (rx, ry), color in zip(((188, 33), (162, 28), (132, 23), (100, 17), (66, 11)),
@@ -2127,6 +3109,11 @@ def _round_rug(p):
 
 
 def _fish_rug(p):
+    """Draw the rug that is shaped like a fish.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x, y = 626, 488
     body, fin, belly = (255, 152, 66), (238, 108, 40), (255, 204, 128)
     tail = [(782, 488), (842, 462), (850, 488), (842, 514)]
@@ -2145,6 +3132,11 @@ def _fish_rug(p):
 
 
 def _rainbow_rug(p):
+    """Draw the rainbow rug, with a fringe front and back.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     back, front = 462, 516
     bx0, bx1, fx0, fx1 = 470, 810, 450, 830
     bands = ((236, 84, 84), (255, 156, 58), (255, 214, 64), (110, 196, 100), (90, 160, 236), (160, 120, 220))
@@ -2161,17 +3153,36 @@ def _rainbow_rug(p):
 
 
 def _paw_print(p, x, y, s, color, flat=0.42):
-    """A paw print lying flat on the floor: one pad, and four toe beans
-    beyond it. `flat` squashes it, as the rug is squashed."""
+    """Draw a paw print lying flat on the floor.
+
+    It is one pad, and four toe beans beyond it.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        y: Its middle, down.
+        s: How big to draw it: 1 is its usual size.
+        color: Its colour.
+        flat: How much to squash it, as the rug is squashed: 1 is not at all.
+    """
     p.ellipse(color, (x, y + 3 * s * flat), 7.2 * s, 6 * s * flat)
     for dx, dy in ((-8.4, -3.6), (-3.1, -8.6), (3.1, -8.6), (8.4, -3.6)):
         p.ellipse(color, (x + dx * s, y + dy * s * flat), 2.9 * s, 3.4 * s * flat)
 
 
 def _paw_rug_at(p, x, y, rx, ry, flat, prints):
-    """A pink rug with a scalloped edge and paw prints on it, middle (x, y),
-    squashed by `flat` to lie on the floor. `prints`: (across, down, size)
-    for each paw print, measured from the middle."""
+    """Draw a pink rug with a scalloped edge and paw prints on it.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        y: Its middle, down.
+        rx: Half its width.
+        ry: Half its height.
+        flat: How much it is squashed to lie on the floor: 1 is not at all.
+        prints: Where the paw prints go: (across, down, how big) for each,
+            measured from the middle.
+    """
     edge, rim, field, paw = (255, 246, 240), (240, 132, 166), (255, 196, 212), (222, 92, 136)
     scallops = [(x + rx * math.cos(math.radians(a)), y + ry * math.sin(math.radians(a))) for a in range(0, 360, 10)]
     for c in scallops:
@@ -2185,31 +3196,65 @@ def _paw_rug_at(p, x, y, rx, ry, flat, prints):
 
 
 def _paw_rug(p):
-    """In the room, the paw prints are where the cats do not sit on them: at
-    both ends, between the cats, and in front of their feet."""
+    """Draw the paw rug as it lies in the room.
+
+    The paw prints are where the cats do not sit on them: at both ends, between
+    the cats, and in front of their feet.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     _paw_rug_at(p, 640, 490, 180, 29, 0.42,
                 ((-158, 2, 1.3), (158, 2, 1.3), (0, -16, 1.5), (-58, 20, 1.25), (58, 20, 1.25)))
 
 
 def _paw_rug_picture(p):
-    """The paw rug's tile: the same rug seen from higher up, with no cats on
-    it and bigger prints, so they show on a small tile."""
+    """Draw the paw rug for its tile.
+
+    It is the same rug seen from higher up, with no cats on it and bigger
+    prints, so they show on a small tile.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     _paw_rug_at(p, 0, 0, 100, 60, 0.85, ((-66, 6, 1.7), (66, 6, 1.7), (0, -30, 1.7), (-32, 30, 1.7), (32, 30, 1.7)))
 
 
 # ---- a toy (on the floor on the right)
 
 def _yarn(p, c, r, color):
+    """Draw a ball of yarn.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        c: Its middle, as (x, y).
+        r: How far it is from the middle to the edge.
+        color: Its colour.
+    """
     p.circle(OUT, c, r + TRIM)
     p.circle(color, c, r)
     x, y = c
     for a0, a1, bend in ((200, 340, (0, -r * 0.9)), (160, 20, (0, r * 0.3)), (250, 110, (-r * 0.6, 0))):
         def rim(a):
+            """Find a spot just inside the edge of the ball.
+
+            Args:
+                a: Which way it is from the middle, in degrees: 0 is right, 90
+                    is down.
+
+            Returns:
+                The spot, as (x, y).
+            """
             return (x + (r - 2) * math.cos(math.radians(a)), y + (r - 2) * math.sin(math.radians(a)))
         p.stroke(darken(color, 0.2), qbezier(rim(a0), (x + bend[0], y + bend[1]), rim(a1), n=10), 1.8)
 
 
 def _yarn_basket(p):
+    """Draw the basket of yarn, with knitting needles in it.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x, y = 912, 476
     wicker = (214, 162, 98)
     for (nx, ny), (tx, ty) in (((930, 470), (962, 424)), ((940, 472), (976, 436))):   # knitting needles
@@ -2229,6 +3274,11 @@ def _yarn_basket(p):
 
 
 def _scratching_post(p):
+    """Draw the scratching post, with a ball hanging from it.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     rope, carpet, top = (226, 192, 130), (226, 206, 180), (90, 176, 188)
     p.rrect(OUT, (861, 489, 106, 20), 8)
     p.rrect(carpet, (863.5, 491.5, 101, 15), 6)
@@ -2244,6 +3294,11 @@ def _scratching_post(p):
 
 
 def _fish_tank(p):
+    """Draw the fish tank, on its little stand.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x0, x1 = 862, 966
     p.rrect(OUT, (x0 - 6, 450, x1 - x0 + 12, 14), 4)
     p.rrect(WOOD, (x0 - 3.5, 452.5, x1 - x0 + 7, 9), 3)
@@ -2267,14 +3322,33 @@ def _fish_tank(p):
 
 
 def _cat_tower(p):
+    """Draw the cat tower, with a cosy bed on the top.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     carpet, post = (96, 176, 190), (230, 200, 146)
 
     def board(x, y, w):
+        """Draw one of the tower's shelves.
+
+        Args:
+            x: Its left end.
+            y: Its top.
+            w: How long it is.
+        """
         p.rrect(OUT, (x - 2.5, y - 2.5, w + 5, 17), 7)
         p.rrect(carpet, (x, y, w, 12), 5)
         p.stroke(lighten(carpet, 0.3), [(x + 8, y + 3), (x + w - 8, y + 3)], 2.4)
 
     def pillar(x, y0, y1):
+        """Draw one of the tower's posts, wound round with rope.
+
+        Args:
+            x: Its middle, across.
+            y0: Its top.
+            y1: Its bottom.
+        """
         p.rrect(OUT, (x - 9, y0, 18, y1 - y0), 3)
         p.rrect(post, (x - 6.5, y0, 13, y1 - y0), 2)
         for yy in range(round(y0) + 5, round(y1) - 2, 6):
@@ -2299,6 +3373,11 @@ def _cat_tower(p):
 # ---- outside, on the branch and the porch
 
 def _swing(p):
+    """Draw the swing, with flowers on its ropes.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     flowers = ((255, 150, 190), (255, 232, 120), WHITE, (190, 160, 255))
     for (tx, ty), (bx, by) in (((1156, 240), (1160, 470)), ((1232, 230), (1228, 470))):
         p.stroke(OUT, [(tx, ty), (bx, by)], 6)
@@ -2313,6 +3392,11 @@ def _swing(p):
 
 
 def _bird_house(p):
+    """Draw the bird house, and a little bird come to visit.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     x = 1182
     body, roof, bird = (120, 182, 232), (232, 96, 80), (255, 210, 76)
     _shape(p, darken(WOOD, 0.1), [(x - 32, 226), (x + 32, 226), (x + 32, 233), (x - 32, 233)], 2)
@@ -2335,6 +3419,11 @@ def _bird_house(p):
 
 
 def _telescope(p):
+    """Draw the telescope, standing on the porch.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     brass, band = (230, 176, 72), (176, 118, 40)
     y = PORCH[1] - 486    # it stands on the porch: everything is measured from a floor at 486
     for fx, fy in ((1052, 488), (1084, 490), (1114, 488)):
@@ -2355,7 +3444,11 @@ def _telescope(p):
 
 
 def _slide(p):
-    """From the end of the porch, all the way down to the grass."""
+    """Draw the slide, from the end of the porch right down to the grass.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     red, shine = (238, 92, 78), (255, 152, 130)
     top = PORCH[1] + 4
     path = bezier((1126, top), (1200, top + 2), (1204, 600), (1272, 690), n=28)
@@ -2396,13 +3489,25 @@ KIBBLE_SPOTS = ((-12, 2.6), (-5, 3.2), (2, 3.2), (9, 2.8), (15, 1.8),
 
 
 def _fish_band(p, x, y):
-    """Little orange fish swimming round a bowl."""
+    """Draw little orange fish swimming round a bowl.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: The middle of the bowl's rim, across.
+        y: The middle of the bowl's rim, down.
+    """
     for dx, dy in ((-15, 12), (0, 14.5), (15, 12)):
         p.stamp(lambda px: icon("fish", px), (x + dx, y + dy), 13)
 
 
 def _paw_band(p, x, y):
-    """White paw prints round a bowl."""
+    """Draw white paw prints round a bowl.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: The middle of the bowl's rim, across.
+        y: The middle of the bowl's rim, down.
+    """
     for dx, dy in ((-15, 12), (0, 14.2), (15, 12)):
         px, py = x + dx, y + dy
         p.ellipse(WHITE, (px, py + 1.6), 3.3, 2.6)
@@ -2411,7 +3516,14 @@ def _paw_band(p, x, y):
 
 
 def _gem_band(p, x, y, gem):
-    """Golden bowls: a jewel in front, and a twinkle either side of it."""
+    """Draw a jewel on a golden bowl, and a twinkle either side of it.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: The middle of the bowl's rim, across.
+        y: The middle of the bowl's rim, down.
+        gem: The colour of the jewel.
+    """
     p.ellipse(OUT, (x, y + 14), 4.6, 4)
     p.ellipse(gem, (x, y + 14), 3.4, 2.9)
     p.circle(lighten(gem, 0.6), (x - 1.2, y + 12.9), 1)
@@ -2436,9 +3548,16 @@ _BOWL_LOOKS = {
 
 
 def _bowl(p, x, y, look, lip_only=False):
-    """One empty bowl, the middle of its rim at (x, y), seen from a little
-    above. With `lip_only`, just the near half of its rim: drawn again over
-    the kibble or the water, it makes them sit down inside the bowl."""
+    """Draw one empty bowl, seen from a little above.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: The middle of its rim, across.
+        y: The middle of its rim, down.
+        look: Its colours and its pattern (see _BOWL_LOOKS).
+        lip_only: True for just the near half of its rim. Drawn again over the
+            kibble or the water, it makes them sit down inside the bowl.
+    """
     (rx, ry), (mx, my), (bx, by, depth) = BOWL_RIM, BOWL_HOLE, BOWL_FOOT
     body, rim = look["body"], look["rim"]
     lip = _oval(x, y, rx, ry, 0, 180, n=16) + _oval(x, y + 0.6, mx, my, 180, 0, n=16)
@@ -2460,28 +3579,62 @@ def _bowl(p, x, y, look, lip_only=False):
 
 
 def _bowl_set(key, lip_only=False):
-    """The painter for a set of bowls: both bowls, side by side, empty (or just their lips)."""
+    """Make the painter for a set of bowls: both of them, side by side.
+
+    Args:
+        key: The name of the set (see _BOWL_LOOKS).
+        lip_only: True for just the near half of each bowl's rim (see _bowl).
+
+    Returns:
+        The painter: a function that draws them, given a Pen.
+    """
     def paint(p):
+        """Draw the two bowls, empty (or just their lips).
+
+        Args:
+            p: The Pen to draw with (see gfx.py).
+        """
         for (x, y), look in zip(BOWLS.values(), _BOWL_LOOKS[key]):
             _bowl(p, x, y, look, lip_only)
     return paint
 
 
 def _kibble(p, x, y, color):
-    """One piece of kibble, its middle at (x, y)."""
+    """Draw one piece of kibble.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        y: Its middle, down.
+        color: Its colour.
+    """
     p.ellipse(darken(color, 0.38), (x, y), 3.9, 3.3)
     p.ellipse(color, (x, y), 3.1, 2.5)
     p.circle(lighten(color, 0.45), (x - 1, y - 0.9), 0.9)
 
 
 def _food(p, x, y, pieces):
-    """The first `pieces` pieces of kibble in a bowl whose rim's middle is at (x, y)."""
+    """Draw the kibble in a bowl.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: The middle of the bowl's rim, across.
+        y: The middle of the bowl's rim, down.
+        pieces: How many pieces of kibble there are.
+    """
     for i, (dx, dy) in enumerate(KIBBLE_SPOTS[:pieces]):
         _kibble(p, x + dx, y + dy, KIBBLE_COLORS[i % len(KIBBLE_COLORS)])
 
 
 def _water(p, x, y, level):
-    """Water in a bowl whose rim's middle is at (x, y), `level` from 0 (none) to 1 (full)."""
+    """Draw the water in a bowl.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: The middle of the bowl's rim, across.
+        y: The middle of the bowl's rim, down.
+        level: How full it is, from 0 (empty) to 1 (full).
+    """
     if level <= 0:
         return
     k = 0.55 + 0.45 * level
@@ -2493,11 +3646,25 @@ def _water(p, x, y, level):
 
 
 def _bowls_picture(key):
-    """A set of bowls for its tile: the water bowl behind, the food bowl in
-    front, both full, so they look like bowls for a cat."""
+    """Make the painter for the tile of a set of bowls.
+
+    The water bowl is behind and the food bowl in front, both full, so they look
+    like bowls for a cat.
+
+    Args:
+        key: The name of the set (see _BOWL_LOOKS).
+
+    Returns:
+        The painter: a function that draws them, given a Pen.
+    """
     food, water = _BOWL_LOOKS[key]
 
     def paint(p):
+        """Draw the two bowls, both full.
+
+        Args:
+            p: The Pen to draw with (see gfx.py).
+        """
         for (x, y), look, full in (((34, 0), water, lambda p, x, y: _water(p, x, y, 1)),
                                    ((0, 15), food, lambda p, x, y: _food(p, x, y, KIBBLE))):
             _bowl(p, x, y, look)
@@ -2508,8 +3675,16 @@ def _bowls_picture(key):
 
 @lru_cache(maxsize=None)
 def bowl_lips(key):
-    """The near half of the rim of each bowl in a set (see _bowl), and where
-    its top left corner goes on the board. Drawn over what is in the bowls."""
+    """Make the near half of the rim of each bowl in a set (see _bowl).
+
+    It is drawn over what is in the bowls.
+
+    Args:
+        key: The name of the set (see _BOWL_LOOKS).
+
+    Returns:
+        The picture, and where its top left corner goes on the board.
+    """
     painter = _BOWL_LIPS[key]
     x, y, w, h = _paint_box(painter)
     p = Pen(w, h, origin=(x, y), edge=_BOWL_LOOKS[key][0]["rim"])
@@ -2519,7 +3694,14 @@ def bowl_lips(key):
 
 @lru_cache(maxsize=None)
 def bowl_food(pieces):
-    """The kibble in the food bowl, `pieces` of it, and where its top left corner goes."""
+    """Make the kibble in the food bowl, kept for reuse.
+
+    Args:
+        pieces: How many pieces of kibble there are.
+
+    Returns:
+        The picture, and where its top left corner goes on the board.
+    """
     x, y = BOWLS["food"]
     box = (x - BOWL_HOLE[0] - 6, y - 12, 2 * BOWL_HOLE[0] + 12, 20)
     p = Pen(box[2], box[3], origin=box[:2], edge=KIBBLE_COLORS[0])
@@ -2529,8 +3711,17 @@ def bowl_food(pieces):
 
 @lru_cache(maxsize=None)
 def bowl_water(level):
-    """The water in the water bowl, `level` from 0 to 1 (in steps: see WATER_STEPS),
-    and where its top left corner goes."""
+    """Make the water in the water bowl, kept for reuse.
+
+    As a new picture is kept for every level that is asked for, ask for just a
+    few (as _draw_bowls does in scenes.py).
+
+    Args:
+        level: How full it is, from 0 (empty) to 1 (full).
+
+    Returns:
+        The picture, and where its top left corner goes on the board.
+    """
     x, y = BOWLS["water"]
     box = (x - BOWL_HOLE[0] - 2, y - 6, 2 * BOWL_HOLE[0] + 4, 14)
     p = Pen(box[2], box[3], origin=box[:2], edge=WATER)
@@ -2540,7 +3731,14 @@ def bowl_water(level):
 
 @lru_cache(maxsize=None)
 def kibble_piece(i):
-    """One piece of kibble on its own, tumbling into the bowl."""
+    """Make one piece of kibble on its own, tumbling into the bowl.
+
+    Args:
+        i: Which piece. The colours take turns.
+
+    Returns:
+        The picture.
+    """
     p = Pen(10, 9, edge=OUT)
     _kibble(p, 5, 4.5, KIBBLE_COLORS[i % len(KIBBLE_COLORS)])
     return p.finish()
@@ -2557,7 +3755,11 @@ JUG = ((494, 444), 55, (-26, -17))
 
 @lru_cache(maxsize=None)
 def food_bag():
-    """A little paper bag of kibble, with a fish on it."""
+    """Make a little paper bag of kibble, with a fish on it.
+
+    Returns:
+        The picture.
+    """
     p = Pen(60, 64, edge=OUT)
     paper, band = (255, 220, 140), (236, 100, 84)
     _shape(p, paper, [(12, 12), (48, 12), (52, 58), (8, 58)], 4)
@@ -2573,7 +3775,11 @@ def food_bag():
 
 @lru_cache(maxsize=None)
 def jug():
-    """A round blue jug of water."""
+    """Make a round blue jug of water.
+
+    Returns:
+        The picture.
+    """
     p = Pen(64, 60, edge=OUT)
     blue, light = (96, 168, 236), (170, 214, 250)
     handle = arc_points(46, 32, 12, -80, 80, n=14)
@@ -2592,8 +3798,15 @@ def jug():
 
 @lru_cache(maxsize=None)
 def water_stream(start, end):
-    """Water pouring from `start` down to `end` on the board, and where its
-    top left corner goes."""
+    """Make the water pouring from the jug into the bowl.
+
+    Args:
+        start: Where it pours from on the board, as (x, y).
+        end: Where it lands on the board, as (x, y).
+
+    Returns:
+        The picture, and where its top left corner goes on the board.
+    """
     (x0, y0), (x1, y1) = start, end
     path = qbezier((x0, y0), (x0 - 6, (y0 + y1) / 2 - 6), (x1, y1), n=14)
     box = (min(x0, x1) - 14, y0 - 6, abs(x1 - x0) + 28, y1 - y0 + 12)
@@ -2632,10 +3845,16 @@ _FLAT = ("round_rug", "fish_rug", "rainbow_rug", "paw_rug")   # rugs lie flat: a
 
 
 def _slide_picture(p):
-    """The slide's tile: the slide in the treehouse runs down off the porch,
-    which would not show on a tile, so the tile has a playground slide of its
-    own, seen from the side: a ladder, a little platform at the top, and the
-    red chute curving down to the ground."""
+    """Draw the slide for its tile.
+
+    The slide in the treehouse runs down off the porch, which would not show on
+    a tile, so the tile has a playground slide of its own, seen from the side: a
+    ladder, a little platform at the top, and the red chute curving down to the
+    ground.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+    """
     red, shine, gold = (238, 92, 78), (255, 152, 130), (255, 206, 64)
     for a, b in (((70, 28), (70, 118)), ((124, 74), (124, 118))):   # the legs
         p.stroke(OUT, [a, b], 11)
@@ -2676,9 +3895,17 @@ GLOWS = {
 
 @lru_cache(maxsize=None)
 def _paint_box(painter):
-    """The room a painter's picture takes up, as (x, y, w, h). Found by
-    drawing it on a big sheet and seeing where the paint went, so nothing is
-    ever cut off."""
+    """Find the room a picture takes up.
+
+    It is found by drawing it on a big sheet and seeing where the paint went, so
+    nothing is ever cut off.
+
+    Args:
+        painter: What draws the picture: a function given a Pen.
+
+    Returns:
+        The room it takes up on the board, as (x, y, width, height).
+    """
     x0, y0 = -100, -100
     p = Pen(W + 200, H + 200, origin=(x0, y0), ss=1)
     painter(p)
@@ -2687,14 +3914,27 @@ def _paint_box(painter):
 
 
 def _thing_box(key):
-    """The room something for the treehouse takes up on the board, as (x, y, w, h)."""
+    """Find the room something for the treehouse takes up.
+
+    Args:
+        key: The name of the thing (see THINGS in treehouse.py).
+
+    Returns:
+        The room it takes up on the board, as (x, y, width, height).
+    """
     return _paint_box(_THINGS[key])
 
 
 @lru_cache(maxsize=None)
 def thing(key):
-    """Something for the treehouse, as it looks in the room, and where its
-    top left corner goes on the board."""
+    """Make something for the treehouse, as it looks in the room.
+
+    Args:
+        key: The name of the thing (see THINGS in treehouse.py).
+
+    Returns:
+        The picture, and where its top left corner goes on the board.
+    """
     x, y, w, h = _thing_box(key)
     p = Pen(w, h, origin=(x, y), edge=OUT)
     _THINGS[key](p)
@@ -2703,8 +3943,18 @@ def thing(key):
 
 @lru_cache(maxsize=None)
 def thing_icon(key, w, h):
-    """A picture of something for the treehouse, for its tile, to fit in w x h.
-    Wallpaper shows a rounded swatch of its pattern."""
+    """Make a picture of something for the treehouse, for its tile.
+
+    Wallpaper shows a rounded swatch of its pattern.
+
+    Args:
+        key: The name of the thing (see THINGS in treehouse.py).
+        w: How wide it can be, in pixels.
+        h: How high it can be, in pixels.
+
+    Returns:
+        The picture, as big as will fit.
+    """
     if key in _WALLPAPERS:
         x0, y0, sw, sh = SWATCH
         scale = min(w / sw, h / sh)
@@ -2733,8 +3983,16 @@ def thing_icon(key, w, h):
 
 @lru_cache(maxsize=None)
 def bubble(size):
-    """The sparkle that shows where something can go in the treehouse: a
-    round white bubble with a golden sparkle in it, `size` across."""
+    """Make the sparkle that shows where something can go in the treehouse.
+
+    It is a round white bubble with a golden sparkle in it.
+
+    Args:
+        size: How big it is across, in pixels.
+
+    Returns:
+        The picture.
+    """
     p = Pen(48, 48, scale=size / 48, edge=WHITE)
     p.circle((255, 255, 255, 120), (24, 24), 23.5)
     p.circle((255, 190, 60), (24, 24), 18.5)
@@ -2746,7 +4004,15 @@ def bubble(size):
 
 @lru_cache(maxsize=None)
 def spot_ring(w, h):
-    """The soft, glowing edge round the spot chosen in the treehouse, w x h."""
+    """Make the soft, glowing edge round the spot chosen in the treehouse.
+
+    Args:
+        w: How wide it is, in pixels.
+        h: How high it is, in pixels.
+
+    Returns:
+        The picture.
+    """
     ss = 2
     surf = pygame.Surface((w * ss, h * ss), pygame.SRCALPHA)
     surf.fill((255, 250, 220, 0))
@@ -2773,9 +4039,21 @@ RAINBOW = ((246, 112, 122), (255, 170, 92), (255, 222, 104), (132, 206, 120), (1
 
 
 def _puffy(p, x, y, s, fill, edge, shine, belly):
-    """A soft cloud, 200 x 90 at s = 1, its middle at (x, y): an outline, a
-    darker underside, the body, and lighter puffs on top where the light
-    catches it."""
+    """Draw a soft cloud, 200 x 90 at its usual size.
+
+    It has an outline, a darker underside, the body, and lighter puffs on top
+    where the light catches it.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        x: Its middle, across.
+        y: Its middle, down.
+        s: How big to draw it: 1 is its usual size.
+        fill: The colour of the body.
+        edge: The colour of the outline.
+        shine: The colour of the lighter puffs.
+        belly: The colour of the underside.
+    """
     puffs = ((-62, 8, 30), (-26, -12, 40), (20, -18, 44), (62, 0, 32))
     base = (x - 88 * s, y + 4 * s, 176 * s, 34 * s)
     for color, grow, lift in ((edge, 2.6, 0), (belly, 0, 0), (fill, -1.5 * s, 6 * s)):
@@ -2789,8 +4067,16 @@ def _puffy(p, x, y, s, fill, edge, shine, belly):
 
 @lru_cache(maxsize=None)
 def rain_cloud(w, pale=0):
-    """The Sunny Meadow's rain cloud, `w` pixels wide. `pale` goes from 0
-    (grey-blue and full of rain) to 10 (nearly white, all rained out)."""
+    """Make the Sunny Meadow's rain cloud.
+
+    Args:
+        w: How wide it is, in pixels.
+        pale: How pale it is, from 0 (grey-blue and full of rain) to 10 (nearly
+            white, all rained out).
+
+    Returns:
+        The picture.
+    """
     fill = mix((152, 168, 206), (238, 243, 252), pale / 10)
     edge = mix((84, 98, 140), (150, 166, 204), pale / 10)
     p = Pen(200, 112, scale=w / 200, edge=edge)
@@ -2800,8 +4086,16 @@ def rain_cloud(w, pale=0):
 
 @lru_cache(maxsize=None)
 def night_cloud(w):
-    """The cloud that hides the moon on Starry Hill, with a silver lining
-    where the moon shines on its edge."""
+    """Make the cloud that hides the moon on Starry Hill.
+
+    It has a silver lining where the moon shines on its edge.
+
+    Args:
+        w: How wide it is, in pixels.
+
+    Returns:
+        The picture.
+    """
     fill = (104, 110, 168)
     p = Pen(200, 112, scale=w / 200, edge=(176, 182, 230))
     _puffy(p, 100, 68, 1.0, fill, (176, 182, 230), (122, 128, 186), (88, 92, 148))
@@ -2810,7 +4104,15 @@ def night_cloud(w):
 
 @lru_cache(maxsize=None)
 def puff(r, color=WHITE):
-    """A small round puff of cloud or snow, `r` across its middle."""
+    """Make a small round puff of cloud or snow.
+
+    Args:
+        r: How far it is from the middle to the edge of its biggest lump.
+        color: Its colour.
+
+    Returns:
+        The picture.
+    """
     p = Pen(4 * r, 4 * r, edge=darken(color, 0.3))
     for dx, dy, k in ((-0.55, 0.2, 0.7), (0.5, 0.25, 0.72), (0, -0.2, 1.0)):
         p.circle(darken(color, 0.3), (2 * r + dx * r, 2 * r + dy * r), r * k + 2)
@@ -2822,7 +4124,14 @@ def puff(r, color=WHITE):
 
 @lru_cache(maxsize=None)
 def ripple(rx):
-    """A ring spreading out on the water, `rx` from its middle to its edge."""
+    """Make a ring spreading out on the water.
+
+    Args:
+        rx: How far it is from the middle to the edge, across.
+
+    Returns:
+        The picture.
+    """
     ry = rx * 0.3
     p = Pen(2 * rx + 8, 2 * ry + 8, edge=WHITE, ss=2)
     pts = [(rx + 4 + rx * math.cos(a), ry + 4 + ry * math.sin(a)) for a in (i * math.tau / 60 for i in range(61))]
@@ -2832,7 +4141,11 @@ def ripple(rx):
 
 @lru_cache(maxsize=None)
 def raindrop():
-    """A falling drop of rain."""
+    """Make a falling drop of rain.
+
+    Returns:
+        The picture.
+    """
     edge, fill = (70, 132, 206), (132, 190, 248)
     p = Pen(14, 20, edge=edge)
     p.poly(edge, [(7, 0.6), (12.6, 12), (1.4, 12)], round=0.6)
@@ -2845,11 +4158,19 @@ def raindrop():
 
 @lru_cache(maxsize=None)
 def sunbeam(w, h, lean=0.0):
-    """A shaft of sunlight `w` wide at the bottom and `h` long, narrow at
-    the top and fading out lower down. With `lean`, it slants down to the
-    left (`lean` pixels across for each one down), as the light of a sun
-    high up on the right does. The middle of its top is `w` / 2 in from the
-    right of the picture."""
+    """Make a shaft of sunlight, narrow at the top and fading lower down.
+
+    The middle of its top is `w` / 2 in from the right of the picture.
+
+    Args:
+        w: How wide it is at the bottom.
+        h: How long it is.
+        lean: How far it slants to the left: so many pixels across for each one
+            down, as the light of a sun high up on the right does.
+
+    Returns:
+        The picture.
+    """
     ss = 2
     full = w + lean * h
     img = pygame.Surface((round(full * ss), h * ss), pygame.SRCALPHA)
@@ -2867,8 +4188,14 @@ def sunbeam(w, h, lean=0.0):
 
 @lru_cache(maxsize=None)
 def rainbow(r):
-    """A rainbow arching over the path, `r` from its middle to the outside
-    of the red. It stands on the bottom of its picture."""
+    """Make a rainbow, to arch over the path.
+
+    Args:
+        r: How far it is from the middle to the outside of the red.
+
+    Returns:
+        The picture. The rainbow stands on the bottom of it.
+    """
     band = r * 0.075
     p = Pen(2 * r + 8, r + 8, edge=WHITE)
     cx, cy = r + 4, r + 4
@@ -2880,9 +4207,17 @@ def rainbow(r):
 
 @lru_cache(maxsize=None)
 def log_end(r):
-    """The round end of a hollow log, `r` across: bark round the edge, the
-    rings of the tree, and the hole a squirrel lives in. A crack and a knot
-    in the bark show it turning as it rolls."""
+    """Make the round end of a hollow log.
+
+    It has bark round the edge, the rings of the tree, and the hole a squirrel
+    lives in. A crack and a knot in the bark show it turning as it rolls.
+
+    Args:
+        r: How far it is from the middle to the edge.
+
+    Returns:
+        The picture.
+    """
     bark, wood, ring = (150, 104, 66), (236, 196, 140), (206, 158, 100)
     size = 2 * r + 8
     c = (size / 2, size / 2)
@@ -2907,9 +4242,17 @@ def log_end(r):
 
 @lru_cache(maxsize=None)
 def log_side(r):
-    """The rest of the log, going back from its round end: a bark tube seen
-    from a little to one side. The round end goes on top, at the middle of
-    the bottom-left circle of this picture."""
+    """Make the rest of the log, going back from its round end.
+
+    It is a bark tube seen from a little to one side. The round end goes on top,
+    at the middle of the bottom-left circle of this picture.
+
+    Args:
+        r: How far it is from the middle of its round end to the edge.
+
+    Returns:
+        The picture.
+    """
     bark = (150, 104, 66)
     dx, dy = r * 0.62, -r * 0.4                       # how far back the other end is
     w, h = 2 * r + dx + 8, 2 * r - dy + 8
@@ -2927,8 +4270,14 @@ def log_side(r):
 
 @lru_cache(maxsize=None)
 def squirrel(wave=0):
-    """A friendly squirrel, sitting up and facing us. `wave` 1 has a paw
-    up, waving hello; 0 has it down."""
+    """Make a friendly squirrel, sitting up and facing us.
+
+    Args:
+        wave: 1 to have a paw up, waving hello, or 0 to have it down.
+
+    Returns:
+        The picture.
+    """
     fur, light, dark = SQUIRREL, (255, 232, 196), darken(SQUIRREL, 0.2)
     p = Pen(96, 96, edge=OUT)
     tail = bezier((56, 84), (96, 80), (92, 30), (66, 18), n=20)
@@ -2966,8 +4315,15 @@ def squirrel(wave=0):
 
 @lru_cache(maxsize=None)
 def lily_pad(rx, flower=False):
-    """A lily pad seen from above, `rx` from its middle to its edge, with
-    the little notch lily pads have. With `flower`, a pink flower on it."""
+    """Make a lily pad seen from above, with the little notch they have.
+
+    Args:
+        rx: How far it is from the middle to the edge, across.
+        flower: True for a pink flower on it.
+
+    Returns:
+        The picture.
+    """
     ry = rx * 0.42
     w, h = 2 * rx + 8, 2 * ry + (rx * 0.7 if flower else 0) + 8
     cx, cy = w / 2, h - ry - 4
@@ -2993,8 +4349,15 @@ def lily_pad(rx, flower=False):
 
 @lru_cache(maxsize=None)
 def frog(hop=False, puff_size=0):
-    """A happy frog, facing us. `hop` stretches its legs out mid-jump;
-    `puff_size` (0 to 4) blows up its throat for a croak."""
+    """Make a happy frog, facing us.
+
+    Args:
+        hop: True to stretch its legs out, as in the middle of a jump.
+        puff_size: How much its throat is blown up for a croak, from 0 to 4.
+
+    Returns:
+        The picture.
+    """
     body, belly, dark = FROG, (226, 244, 176), darken(FROG, 0.2)
     p = Pen(80, 76, edge=OUT)
     if hop:
@@ -3031,9 +4394,17 @@ def frog(hop=False, puff_size=0):
 
 @lru_cache(maxsize=None)
 def snowball(r):
-    """A big round snowball, `r` across, lit from the top left. Its lumps
-    are a picture of their own (snowball_lumps), so that they can turn as
-    it rolls while the light stays where it is."""
+    """Make a big round snowball, lit from the top left.
+
+    Its lumps are a picture of their own (snowball_lumps), so that they can turn
+    as it rolls while the light stays where it is.
+
+    Args:
+        r: How far it is from the middle to the edge.
+
+    Returns:
+        The picture.
+    """
     size = 2 * r + 8
     c = size / 2
     p = Pen(size, size, edge=SNOW_EDGE)
@@ -3046,7 +4417,14 @@ def snowball(r):
 
 @lru_cache(maxsize=None)
 def snowball_lumps(r):
-    """The lumps and bumps on a snowball (see snowball): these turn as it rolls."""
+    """Make the lumps and bumps on a snowball, which turn as it rolls.
+
+    Args:
+        r: How far it is from the middle of the snowball to the edge.
+
+    Returns:
+        The picture, the same size as the snowball's.
+    """
     size = 2 * r + 8
     c = size / 2
     p = Pen(size, size, edge=(200, 214, 236))
@@ -3059,7 +4437,15 @@ def snowball_lumps(r):
 
 @lru_cache(maxsize=None)
 def snow_block(w, h):
-    """One block of snow for the little wall on Snowy Mountain."""
+    """Make one block of snow for the little wall on Snowy Mountain.
+
+    Args:
+        w: How wide it is.
+        h: How high it is.
+
+    Returns:
+        The picture. It is a little bigger than the block, for the outline.
+    """
     p = Pen(w + 6, h + 6, edge=SNOW_EDGE)
     p.rrect(SNOW_EDGE, (0.4, 0.4, w + 5.2, h + 5.2), 8)
     p.rrect((206, 222, 246), (3, 3, w, h), 6)
@@ -3070,9 +4456,16 @@ def snow_block(w, h):
 
 @lru_cache(maxsize=None)
 def snowman(r, wave=0):
-    """A friendly snowman with a carrot nose and a woolly hat. `r` is how
-    big round his middle is; `wave` 1 has his twig arm up, waving. His
-    middle is `r` up from the bottom of the picture, and halfway across."""
+    """Make a friendly snowman with a carrot nose and a woolly hat.
+
+    Args:
+        r: How far it is from the middle of his round body to its edge.
+        wave: 1 to have his twig arm up, waving, or 0 to have it down.
+
+    Returns:
+        The picture. The middle of his body is `r` up from the bottom of it (and
+        a little for the outline), and halfway across.
+    """
     head = r * 0.6
     w, h = 4.4 * r, 2 * r + 2 * head + head * 0.9
     cx, base = w / 2, h - 3
@@ -3115,7 +4508,15 @@ def snowman(r, wave=0):
 
 @lru_cache(maxsize=None)
 def firefly(size, wings=0):
-    """A little firefly with a glowing tail. `wings` 0 or 1 flaps them."""
+    """Make a little firefly with a glowing tail.
+
+    Args:
+        size: How big it is across, in pixels.
+        wings: 0 or 1. Going from one to the other flaps them.
+
+    Returns:
+        The picture.
+    """
     p = Pen(32, 32, scale=size / 32, edge=(255, 240, 150))
     up = 4 if wings else 0
     for s in (-1, 1):
@@ -3130,6 +4531,12 @@ def firefly(size, wings=0):
 
 
 def _mark_sun(p, c):
+    """Draw the mark for the Sunny Meadow: a little sun.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        c: Its three colours: the main one, a light one and a dark one.
+    """
     p.circle(c[0], (24, 24), 11)
     for i in range(8):
         a = math.radians(i * 45)
@@ -3139,6 +4546,12 @@ def _mark_sun(p, c):
 
 
 def _mark_log(p, c):
+    """Draw the mark for the Whispering Woods: the end of a log.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        c: Its three colours: the main one, a light one and a dark one.
+    """
     p.circle(c[2], (24, 24), 19)
     p.circle(c[0], (24, 24), 15)
     p.stroke(c[2], arc_points(24, 24, 10, 0, 360, n=24), 1.8)
@@ -3146,6 +4559,12 @@ def _mark_log(p, c):
 
 
 def _mark_pad(p, c):
+    """Draw the mark for Sparkle River: a lily pad.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        c: Its three colours: the main one, a light one and a dark one.
+    """
     pts = [(24, 26)] + [(24 + 20 * math.cos(math.radians(a)), 26 + 14 * math.sin(math.radians(a)))
                         for a in range(-60, 245, 10)]
     p.poly(c[2], pts, round=2)
@@ -3154,12 +4573,24 @@ def _mark_pad(p, c):
 
 
 def _mark_block(p, c):
+    """Draw the mark for Snowy Mountain: a block of snow.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        c: Its three colours: the main one, a light one and a dark one.
+    """
     p.rrect(c[2], (5, 10, 38, 28), 7)
     p.rrect(c[0], (8, 13, 32, 22), 5)
     p.rrect(c[1], (11, 15, 14, 3.6), 1.8)
 
 
 def _mark_firefly(p, c):
+    """Draw the mark for Starry Hill: a firefly.
+
+    Args:
+        p: The Pen to draw with (see gfx.py).
+        c: Its three colours: the main one, a light one and a dark one.
+    """
     for s in (-1, 1):
         p.ellipse(c[1], (24 + 8 * s, 16), 7, 9, angle=s * 32)
     p.circle(c[0], (24, 31), 10)
@@ -3176,9 +4607,19 @@ _MARKS = {"meadow": (_mark_sun, ((255, 200, 60), (255, 244, 190), (214, 150, 40)
 
 @lru_cache(maxsize=None)
 def danger_mark(key, lit, size):
-    """One of the small marks at the top of the screen that fill up as an
-    Uh-oh! is put right: a sunbeam, a log, a lily pad, a snow block or a
-    firefly. Grey until its puzzle is solved, like the paws."""
+    """Make one of the small marks that fill up as an Uh-oh! is put right.
+
+    They are at the top of the screen: a sunbeam, a log, a lily pad, a snow
+    block or a firefly. Each is grey until its puzzle is solved, like the paws.
+
+    Args:
+        key: The key of the land (see LANDS in config.py).
+        lit: True once its puzzle is solved.
+        size: How big it is across, in pixels.
+
+    Returns:
+        The picture.
+    """
     painter, colors = _MARKS[key]
     if not lit:
         colors = ((222, 228, 238), (236, 240, 246), (196, 204, 220))
